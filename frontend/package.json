@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@fontsource/titillium-web": "^5.3.0",
-    "@tanstack/react-query": "^5.101.0",
+    "@tanstack/react-query": "^5.108.6",
     "jszip": "^3.10.1",
     "lucide-react": "^0.577.0",
     "react": "^18.3.1",
