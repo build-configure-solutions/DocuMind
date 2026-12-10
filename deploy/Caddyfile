@@ -1,0 +1,17 @@
+# DocuMind — reverse proxy HTTPS. DOMAIN e ACME_EMAIL arrivano dal .env (docker-compose.prod.yml).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	# Upload di documenti fino a 100 MB (come nginx del frontend)
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy frontend:80
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

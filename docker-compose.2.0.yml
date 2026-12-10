@@ -272,6 +272,10 @@ services:
       TESSERACT_LANG_PATH: ${TESSERACT_LANG_PATH:-}
       # Cambio USD→EUR di partenza dei costi mostrati (il SuperAdmin lo cambia in Configurazione)
       USD_EUR_RATE: ${USD_EUR_RATE:-}
+      # Indirizzo pubblico dell'interfaccia (CORS/Socket.IO) e numero di proxy davanti all'API
+      # (1 = nginx del frontend; 2 = con un reverse proxy HTTPS davanti, vedi docker-compose.prod.yml)
+      FRONTEND_URL: ${FRONTEND_URL:-}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       # Watcher: file presi in carico in parallelo (hash, copia, analisi forense) e riallineamento job
       BATCH_INGEST_CONCURRENCY: ${BATCH_INGEST_CONCURRENCY:-3}
       BATCH_RECONCILE_MS: ${BATCH_RECONCILE_MS:-30000}
