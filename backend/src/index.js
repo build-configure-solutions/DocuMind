@@ -66,7 +66,10 @@ const RUN_WATCHER = ROLE === 'all' || ROLE === 'watcher';
 const RUN_SCHEDULER = ROLE === 'all' || ROLE === 'scheduler';
 
 const app = express();
-app.set('trust proxy', 1); // Trust first proxy (nginx / Docker gateway)
+// Proxy fidati davanti all'API: 1 = nginx del frontend (default); 2 = HTTPS (Caddy) + nginx,
+// come in docker-compose.prod.yml. Serve a ricavare l'IP reale del client (rate limit, audit).
+const TRUST_PROXY = Number.parseInt(process.env.TRUST_PROXY, 10);
+app.set('trust proxy', Number.isFinite(TRUST_PROXY) && TRUST_PROXY >= 0 ? TRUST_PROXY : 1);
 const httpServer = createServer(app);
 
 // Determine CORS origin

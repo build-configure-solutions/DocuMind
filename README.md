@@ -92,6 +92,24 @@ docker compose -f docker-compose.2.0.yml -p documind --env-file .env up -d --bui
   `admin123` (cambio obbligatorio al primo accesso). Da qui si crea il primo ente.
 - Stato dell'API: <http://localhost:3011/api/health>
 
+### Installazione in produzione
+
+Per un server raggiungibile da Internet ci sono **immagini pronte** su GitHub Container
+Registry e un compose di produzione con **HTTPS automatico** (Caddy + Let's Encrypt), che
+espone solo le porte 80/443:
+
+```bash
+cp .env.example .env && cat deploy/env.prod.example >> .env   # poi imposta DOMAIN, password, chiavi
+docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p documind --env-file .env pull
+docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p documind --env-file .env --profile init run --rm init
+docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p documind --env-file .env up -d --no-build
+```
+
+Tutti i passaggi (requisiti, backup, aggiornamenti, sicurezza) sono in
+[`documentation/INSTALLAZIONE_PRODUZIONE.md`](documentation/INSTALLAZIONE_PRODUZIONE.md).
+
+### Documentazione di avvio
+
 La guida completa (variabili, batch, prestazioni e scaling, read-replica, firma digitale,
 pack di paese, risoluzione dei problemi) è in
 [`documentation/AVVIO_STACK_4.0.md`](documentation/AVVIO_STACK_4.0.md).
@@ -100,6 +118,7 @@ pack di paese, risoluzione dei problemi) è in
 
 | Documento | Contenuto |
 |---|---|
+| [`documentation/INSTALLAZIONE_PRODUZIONE.md`](documentation/INSTALLAZIONE_PRODUZIONE.md) | Installazione in produzione con immagini pronte e HTTPS, backup, aggiornamenti |
 | [`documentation/AVVIO_STACK_4.0.md`](documentation/AVVIO_STACK_4.0.md) | Installazione, avvio, configurazione, troubleshooting |
 | [`documentation/DOCUMENTAZIONE_TECNICA.md`](documentation/DOCUMENTAZIONE_TECNICA.md) | Architettura, modello dati, API, pipeline, variabili d'ambiente |
 | [`documentation/RUNBOOK_SCALING.md`](documentation/RUNBOOK_SCALING.md) | Scaling dei worker e read-replica |

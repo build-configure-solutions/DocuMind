@@ -1,0 +1,86 @@
+# DocuMind — installazione di produzione con immagini pronte (ghcr.io) e HTTPS automatico.
+#
+# Si usa INSIEME a docker-compose.2.0.yml (che definisce servizi, variabili e volumi):
+#
+#   docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p documind --env-file .env pull
+#   docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p documind --env-file .env up -d --no-build
+#
+# Rispetto allo stack di sviluppo:
+#   - le immagini di DocuMind arrivano da ghcr.io (nessuna build sul server);
+#   - nessun servizio interno è esposto sull'host (database, Redis, MinIO, API): solo Caddy
+#     sulle porte 80/443, con certificato HTTPS Let's Encrypt automatico per DOMAIN;
+#   - l'API conosce l'indirizzo pubblico (FRONTEND_URL) e i due proxy davanti (TRUST_PROXY=2).
+#
+# Variabili nel .env (vedi deploy/env.prod.example e documentation/INSTALLAZIONE_PRODUZIONE.md):
+#   DOMAIN, ACME_EMAIL, DOCUMIND_VERSION, DOCUMIND_PACK_SUFFIX (vuoto | -ro | -es), DOCUMIND_REGISTRY
+# Richiede Docker Compose 2.24 o successivo (sintassi `!reset`).
+
+x-backend-image: &backend-image ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-api${DOCUMIND_PACK_SUFFIX:-}:${DOCUMIND_VERSION:-latest}
+
+services:
+  postgres:
+    ports: !reset []
+  pgbouncer:
+    ports: !reset []
+  minio:
+    ports: !reset []
+
+  api:
+    image: *backend-image
+    ports: !reset []
+    environment:
+      FRONTEND_URL: https://${DOMAIN:?DOMAIN obbligatorio nel .env (es. documind.ente.it)}
+      TRUST_PROXY: "2"
+
+  worker:
+    image: ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-worker${DOCUMIND_PACK_SUFFIX:-}:${DOCUMIND_VERSION:-latest}
+    environment:
+      FRONTEND_URL: https://${DOMAIN}
+      TRUST_PROXY: "2"
+
+  watcher:
+    image: *backend-image
+    environment:
+      FRONTEND_URL: https://${DOMAIN}
+      TRUST_PROXY: "2"
+
+  scheduler:
+    image: *backend-image
+    environment:
+      FRONTEND_URL: https://${DOMAIN}
+      TRUST_PROXY: "2"
+
+  init:
+    image: *backend-image
+
+  signature-verifier:
+    image: ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-signature-verifier:${DOCUMIND_VERSION:-latest}
+
+  frontend:
+    image: ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-frontend:${DOCUMIND_VERSION:-latest}
+    ports: !reset []
+
+  # Reverse proxy HTTPS (certificati Let's Encrypt automatici per DOMAIN)
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: documind-caddy-${STACK_SUFFIX:-40}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL obbligatorio nel .env (avvisi Let's Encrypt)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+volumes:
+  caddy_data:
+  caddy_config:
