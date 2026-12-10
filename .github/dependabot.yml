@@ -1,0 +1,70 @@
+version: 2
+updates:
+  # Backend Node.js dependencies
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Rome
+    open-pull-requests-limit: 5
+    reviewers:
+      - "@me"
+    labels:
+      - dependencies
+      - backend
+    ignore:
+      # Major version bumps: valutare manualmente
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # @anthropic-ai/sdk: pacchetto 0.x → ogni minor è potenzialmente breaking.
+      # Posticipato il salto 0.39→0.100 (PR #10 chiusa 2026-06-07): DocuMind gira su
+      # Azure AI Foundry via @anthropic-ai/sdk in claudeProvider.js (baseURL <foundry>/anthropic)
+      # → upgrade ad alto rischio sul path Foundry, da fare come task dedicato e testato.
+      # Restano permesse le patch 0.39.x. Rimuovere questa regola quando si farà l'upgrade.
+      - dependency-name: "@anthropic-ai/sdk"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+    groups:
+      prisma:
+        patterns:
+          - "prisma"
+          - "@prisma/*"
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+
+  # Frontend Node.js dependencies
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:30"
+      timezone: Europe/Rome
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - frontend
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react*"
+      vite:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+
+  # GitHub Actions
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels:
+      - dependencies
+      - ci

@@ -1,0 +1,17 @@
+# Override per lo scaling orizzontale del WORKER (Fase 5S).
+#
+# Lo split SCALE-2b rende il worker scalabile in sicurezza: i job schedulati
+# (retention/quota) stanno nel ruolo `scheduler` (singleton), non nel worker → nessuna
+# duplicazione. Si scala SOLO il worker (l'elaborazione documenti).
+#
+# Uso:
+#   docker compose -f docker-compose.2.0.yml -f docker-compose.scale.yml up -d
+#   WORKER_REPLICAS=5 docker compose -f docker-compose.2.0.yml -f docker-compose.scale.yml up -d
+#
+# Il worker nel compose base NON ha container_name fisso → Compose genera i nomi
+# documind-20-worker-1, -2, ... e può tenerne N attivi.
+
+services:
+  worker:
+    deploy:
+      replicas: ${WORKER_REPLICAS:-3}

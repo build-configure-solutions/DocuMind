@@ -1,0 +1,622 @@
+{
+  "pipelineResult": {
+    "classificationCategory": "fattura",
+    "classificationConfidence": 0.93,
+    "needsReview": false,
+    "recommendation": "LLM"
+  },
+  "events": [
+    {
+      "progress": 5,
+      "status": "running",
+      "step": "quality_analysis"
+    },
+    {
+      "progress": 15,
+      "status": "completed",
+      "step": "quality_analysis"
+    },
+    {
+      "progress": 20,
+      "status": "running",
+      "step": "text_extraction"
+    },
+    {
+      "progress": 40,
+      "status": "completed",
+      "step": "text_extraction"
+    },
+    {
+      "progress": 45,
+      "status": "running",
+      "step": "classification"
+    },
+    {
+      "progress": 55,
+      "status": "completed",
+      "step": "classification"
+    },
+    {
+      "progress": 60,
+      "status": "running",
+      "step": "template"
+    },
+    {
+      "progress": 65,
+      "status": "completed",
+      "step": "template"
+    },
+    {
+      "progress": 70,
+      "status": "running",
+      "step": "embedding"
+    },
+    {
+      "progress": 75,
+      "status": "completed",
+      "step": "embedding"
+    },
+    {
+      "progress": 80,
+      "status": "running",
+      "step": "extraction"
+    },
+    {
+      "progress": 90,
+      "status": "completed",
+      "step": "extraction"
+    },
+    {
+      "progress": 95,
+      "status": "running",
+      "step": "validation"
+    },
+    {
+      "progress": 100,
+      "status": "completed",
+      "step": "validation"
+    }
+  ],
+  "document": {
+    "autoCategory": "fattura",
+    "autoConfidence": 0.93,
+    "complexityLevel": "low",
+    "extractedFields": {
+      "cliente": "Comune di Lecce",
+      "data_emissione": "15/05/2026",
+      "fornitore": "ACME Forniture S.r.l.",
+      "iban": "IT60X0542811101000000123456",
+      "imponibile": 1690,
+      "iva": 371.8,
+      "numero_fattura": "2026/0042",
+      "partita_iva": "01234567890",
+      "totale_documento": 2061.8
+    },
+    "finalCategory": "fattura",
+    "hasTemplate": true,
+    "isDigital": true,
+    "lastExtractionStrategy": "AUTO",
+    "pageCount": 1,
+    "qualityScore": 0.75,
+    "rawTextSha256": "ddf4d1b7769b34d4",
+    "routingMethod": "LLM",
+    "status": "COMPLETED",
+    "tokenCount": 5245,
+    "validationResults": {
+      "businessRulesResults": [],
+      "errors": [],
+      "passed": true,
+      "score": 95,
+      "suggestions": [
+        "Confrontare il totale documento con l'ordine di acquisto collegato"
+      ],
+      "templateRulesApplied": true,
+      "warnings": [
+        {
+          "field": "data_emissione",
+          "message": "Verificare che la data non sia futura rispetto alla protocollazione",
+          "severity": "low"
+        }
+      ]
+    },
+    "validationStatus": "WARNINGS"
+  },
+  "processingLogs": [
+    {
+      "details": {
+        "analysis": {
+          "complexityLevel": "low",
+          "complexityScore": 0.1,
+          "extractedText": "sha256:ddf4d1b7769b34d4",
+          "fileInfo": {
+            "hasText": true,
+            "isDigital": true,
+            "isImage": false,
+            "isPdf": true,
+            "pageCount": 1,
+            "textLength": 659
+          },
+          "qualityDetails": {},
+          "qualityScore": 0.75,
+          "recommendation": {
+            "alternativeRoute": null,
+            "confidence": 0.95,
+            "engine": null,
+            "primaryRoute": "LLM",
+            "reason": "Documento digitale con testo estraibile. Elaborazione diretta via LLM."
+          }
+        },
+        "costEstimates": {
+          "direct_claude-3-5-haiku-20241022": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.000174,
+                  "inputTokens": 696,
+                  "output": 0.000125,
+                  "outputTokens": 100
+                },
+                "cost": 0.000299,
+                "model": "claude-3-5-haiku-20241022",
+                "provider": "claude"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.000299,
+                  "inputTokens": 1196,
+                  "output": 0.000625,
+                  "outputTokens": 500
+                },
+                "cost": 0.000924,
+                "model": "claude-3-5-haiku-20241022",
+                "provider": "claude"
+              },
+              "total": 0.001237
+            },
+            "isLocal": false,
+            "label": "Diretto con claude-3-5-haiku-20241022",
+            "llmCost": 0.001237,
+            "ocrCost": 0,
+            "totalCost": 0.001237
+          },
+          "direct_claude-sonnet-4-20250514": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.002088,
+                  "inputTokens": 696,
+                  "output": 0.0015,
+                  "outputTokens": 100
+                },
+                "cost": 0.003588,
+                "model": "claude-sonnet-4-20250514",
+                "provider": "claude"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.003588,
+                  "inputTokens": 1196,
+                  "output": 0.0075,
+                  "outputTokens": 500
+                },
+                "cost": 0.011088,
+                "model": "claude-sonnet-4-20250514",
+                "provider": "claude"
+              },
+              "total": 0.01469
+            },
+            "isLocal": false,
+            "label": "Diretto con claude-sonnet-4-20250514",
+            "llmCost": 0.01469,
+            "ocrCost": 0,
+            "totalCost": 0.01469
+          },
+          "direct_claude-sonnet-4-6": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.002088,
+                  "inputTokens": 696,
+                  "output": 0.0015,
+                  "outputTokens": 100
+                },
+                "cost": 0.003588,
+                "model": "claude-sonnet-4-6",
+                "provider": "claude"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.003588,
+                  "inputTokens": 1196,
+                  "output": 0.0075,
+                  "outputTokens": 500
+                },
+                "cost": 0.011088,
+                "model": "claude-sonnet-4-6",
+                "provider": "claude"
+              },
+              "total": 0.01469
+            },
+            "isLocal": false,
+            "label": "Diretto con claude-sonnet-4-6",
+            "llmCost": 0.01469,
+            "ocrCost": 0,
+            "totalCost": 0.01469
+          },
+          "direct_default": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0,
+                  "inputTokens": 696,
+                  "output": 0,
+                  "outputTokens": 100
+                },
+                "cost": 0,
+                "model": "default",
+                "provider": "unknown"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0,
+                  "inputTokens": 1196,
+                  "output": 0,
+                  "outputTokens": 500
+                },
+                "cost": 0,
+                "model": "default",
+                "provider": "unknown"
+              },
+              "total": 0.000014
+            },
+            "isLocal": false,
+            "label": "Diretto con default",
+            "llmCost": 0.000014,
+            "ocrCost": 0,
+            "totalCost": 0.000014
+          },
+          "direct_gpt-4.1": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.001392,
+                  "inputTokens": 696,
+                  "output": 0.0008,
+                  "outputTokens": 100
+                },
+                "cost": 0.002192,
+                "model": "gpt-4.1",
+                "provider": "openai"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.002392,
+                  "inputTokens": 1196,
+                  "output": 0.004,
+                  "outputTokens": 500
+                },
+                "cost": 0.006392,
+                "model": "gpt-4.1",
+                "provider": "openai"
+              },
+              "total": 0.008598
+            },
+            "isLocal": false,
+            "label": "Diretto con gpt-4.1",
+            "llmCost": 0.008598,
+            "ocrCost": 0,
+            "totalCost": 0.008598
+          },
+          "direct_gpt-4.1-mini": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.000278,
+                  "inputTokens": 696,
+                  "output": 0.00016,
+                  "outputTokens": 100
+                },
+                "cost": 0.000438,
+                "model": "gpt-4.1-mini",
+                "provider": "openai"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.000478,
+                  "inputTokens": 1196,
+                  "output": 0.0008,
+                  "outputTokens": 500
+                },
+                "cost": 0.001278,
+                "model": "gpt-4.1-mini",
+                "provider": "openai"
+              },
+              "total": 0.001731
+            },
+            "isLocal": false,
+            "label": "Diretto con gpt-4.1-mini",
+            "llmCost": 0.001731,
+            "ocrCost": 0,
+            "totalCost": 0.001731
+          },
+          "direct_gpt-4o": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.00174,
+                  "inputTokens": 696,
+                  "output": 0.001,
+                  "outputTokens": 100
+                },
+                "cost": 0.00274,
+                "model": "gpt-4o",
+                "provider": "openai"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.00299,
+                  "inputTokens": 1196,
+                  "output": 0.005,
+                  "outputTokens": 500
+                },
+                "cost": 0.00799,
+                "model": "gpt-4o",
+                "provider": "openai"
+              },
+              "total": 0.010744
+            },
+            "isLocal": false,
+            "label": "Diretto con gpt-4o",
+            "llmCost": 0.010744,
+            "ocrCost": 0,
+            "totalCost": 0.010744
+          },
+          "direct_gpt-4o-mini": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0.000104,
+                  "inputTokens": 696,
+                  "output": 0.00006,
+                  "outputTokens": 100
+                },
+                "cost": 0.000164,
+                "model": "gpt-4o-mini",
+                "provider": "openai"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0.000179,
+                  "inputTokens": 1196,
+                  "output": 0.0003,
+                  "outputTokens": 500
+                },
+                "cost": 0.000479,
+                "model": "gpt-4o-mini",
+                "provider": "openai"
+              },
+              "total": 0.000658
+            },
+            "isLocal": false,
+            "label": "Diretto con gpt-4o-mini",
+            "llmCost": 0.000658,
+            "ocrCost": 0,
+            "totalCost": 0.000658
+          },
+          "direct_llama3:8b": {
+            "breakdown": {
+              "classification": {
+                "breakdown": {
+                  "input": 0,
+                  "inputTokens": 696,
+                  "output": 0,
+                  "outputTokens": 100
+                },
+                "cost": 0,
+                "model": "llama3:8b",
+                "provider": "ollama"
+              },
+              "embedding": {
+                "cost": 0.000014
+              },
+              "estimatedTokens": 696,
+              "extraction": {
+                "breakdown": {
+                  "input": 0,
+                  "inputTokens": 1196,
+                  "output": 0,
+                  "outputTokens": 500
+                },
+                "cost": 0,
+                "model": "llama3:8b",
+                "provider": "ollama"
+              },
+              "total": 0.000014
+            },
+            "isLocal": true,
+            "label": "Diretto con llama3:8b",
+            "llmCost": 0.000014,
+            "ocrCost": 0,
+            "totalCost": 0.000014
+          }
+        }
+      },
+      "status": "completed",
+      "step": "quality_analysis"
+    },
+    {
+      "details": {
+        "provider": "mock"
+      },
+      "status": "started",
+      "step": "llm_processing"
+    },
+    {
+      "details": {
+        "cost": 0,
+        "provider": "mock",
+        "textLength": 661
+      },
+      "status": "completed",
+      "step": "llm_processing"
+    },
+    {
+      "details": {
+        "category": "fattura",
+        "confidence": 0.93,
+        "keyIndicators": [
+          "FATTURA ELETTRONICA",
+          "Partita IVA",
+          "Imponibile",
+          "IVA 22%"
+        ],
+        "model": "mock-1",
+        "needsReview": false,
+        "provider": "mock",
+        "reasoning": "Il documento contiene numero fattura, partita IVA, imponibile e IVA: è una fattura.",
+        "usage": {
+          "inputTokens": 5191,
+          "outputTokens": 54
+        }
+      },
+      "status": "completed",
+      "step": "classification"
+    },
+    {
+      "details": {
+        "fieldsCount": 7,
+        "isNew": true,
+        "rulesCount": 2,
+        "usage": {
+          "inputTokens": 1267,
+          "outputTokens": 267
+        },
+        "version": 1
+      },
+      "status": "completed",
+      "step": "template_generation"
+    },
+    {
+      "details": null,
+      "status": "completed",
+      "step": "template"
+    },
+    {
+      "details": null,
+      "status": "completed",
+      "step": "embedding"
+    },
+    {
+      "details": {
+        "category": "fattura",
+        "fieldsExtracted": 9,
+        "inputTokens": 1909,
+        "model": "mock-1",
+        "outputTokens": 62,
+        "strategy": "STANDARD",
+        "tokensUsed": 1909,
+        "usedTemplate": true
+      },
+      "status": "completed",
+      "step": "extraction"
+    },
+    {
+      "details": {
+        "businessRulesFailedCount": 0,
+        "complianceChecked": 0,
+        "complianceFailedCount": 0,
+        "errorsCount": 0,
+        "passed": true,
+        "reviewStatus": "unchanged",
+        "score": 95,
+        "suggestionsCount": 1,
+        "warningsCount": 1
+      },
+      "status": "completed",
+      "step": "validation"
+    }
+  ],
+  "costRecords": [
+    {
+      "inputTokens": 0,
+      "model": "default",
+      "operation": "text_extraction",
+      "outputTokens": 0,
+      "provider": "mock",
+      "totalCost": 0
+    },
+    {
+      "inputTokens": 5191,
+      "model": "mock-1",
+      "operation": "classification",
+      "outputTokens": 54,
+      "provider": "mock",
+      "totalCost": 0
+    },
+    {
+      "inputTokens": 1267,
+      "model": "mock-1",
+      "operation": "template_generation",
+      "outputTokens": 267,
+      "provider": "mock",
+      "totalCost": 0
+    },
+    {
+      "inputTokens": 1909,
+      "model": "mock-1",
+      "operation": "extraction",
+      "outputTokens": 62,
+      "provider": "mock",
+      "totalCost": 0
+    },
+    {
+      "inputTokens": 1398,
+      "model": "mock-1",
+      "operation": "validation",
+      "outputTokens": 65,
+      "provider": "mock",
+      "totalCost": 0
+    }
+  ],
+  "template": {
+    "category": "fattura",
+    "fieldCount": 7,
+    "isAutoGenerated": true,
+    "name": "Template Fattura (mock)",
+    "rulesCount": 2,
+    "version": 1
+  },
+  "chunkCount": 1
+}

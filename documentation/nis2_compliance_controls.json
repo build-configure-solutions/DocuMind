@@ -1,0 +1,120 @@
+[
+  {
+    "name": "Policy sicurezza — data prossima revisione",
+    "categories": ["policy_sicurezza"],
+    "fieldPath": "dataProssimaRevisione",
+    "operator": "not_null",
+    "severity": "warning",
+    "description": "Le policy di sicurezza NIS2 devono avere un ciclo di revisione definito (art. 21)"
+  },
+  {
+    "name": "Policy sicurezza — formalmente approvata",
+    "categories": ["policy_sicurezza"],
+    "fieldPath": "organoApprovante",
+    "operator": "not_null",
+    "severity": "error",
+    "description": "Una policy non approvata da un organo competente non è adottata"
+  },
+  {
+    "name": "Risk Assessment — responsabile presente",
+    "categories": ["risk_assessment"],
+    "fieldPath": "responsabile",
+    "operator": "not_null",
+    "severity": "error",
+    "description": "La valutazione del rischio deve essere tracciabile a un responsabile"
+  },
+  {
+    "name": "Risk Assessment — metodologia dichiarata",
+    "categories": ["risk_assessment"],
+    "fieldPath": "metodologia",
+    "operator": "not_null",
+    "severity": "warning"
+  },
+  {
+    "name": "Risk Assessment — data prossima revisione",
+    "categories": ["risk_assessment"],
+    "fieldPath": "dataProssimaRevisione",
+    "operator": "not_null",
+    "severity": "warning",
+    "description": "NIS2 richiede l'aggiornamento periodico del rischio"
+  },
+  {
+    "name": "Nomina ruolo sicurezza — nominativo presente",
+    "categories": ["nomina_ruolo_sicurezza"],
+    "fieldPath": "nominativo",
+    "operator": "not_null",
+    "severity": "error"
+  },
+  {
+    "name": "Incident Report — sistemi coinvolti",
+    "categories": ["incident_report"],
+    "fieldPath": "sistemiCoinvolti",
+    "operator": "not_null",
+    "severity": "error",
+    "description": "Ogni incident report deve identificare i sistemi coinvolti per la notifica ACN (art. 23)"
+  },
+  {
+    "name": "Incident Report — data/ora rilevamento",
+    "categories": ["incident_report"],
+    "fieldPath": "dataRilevamento",
+    "operator": "not_null",
+    "severity": "error",
+    "description": "Senza data di rilevamento non sono calcolabili le finestre 24h/72h verso ACN"
+  },
+  {
+    "name": "Piano continuità (DRP) — RTO definito",
+    "categories": ["piano_continuita"],
+    "fieldPath": "rto",
+    "operator": "not_null",
+    "severity": "warning",
+    "description": "Un piano di ripristino senza RTO non è misurabile"
+  },
+  {
+    "name": "Piano continuità — RPO definito",
+    "categories": ["piano_continuita"],
+    "fieldPath": "rpo",
+    "operator": "not_null",
+    "severity": "warning"
+  },
+  {
+    "name": "Piano continuità — test eseguito",
+    "categories": ["piano_continuita"],
+    "fieldPath": "dataUltimoTest",
+    "operator": "not_null",
+    "severity": "anomaly",
+    "description": "NIS2 valorizza i piani effettivamente testati"
+  },
+  {
+    "name": "Questionario fornitore — esito valutazione",
+    "categories": ["questionario_sicurezza_fornitore"],
+    "fieldPath": "esitoValutazione",
+    "operator": "not_null",
+    "severity": "warning",
+    "description": "Il questionario ricevuto deve essere valutato dalla stazione appaltante"
+  },
+  {
+    "name": "Certificazione ISO — data scadenza presente",
+    "categories": ["certificazione_iso"],
+    "fieldPath": "dataScadenza",
+    "operator": "not_null",
+    "severity": "warning",
+    "description": "Necessaria per monitorare la validità della certificazione del fornitore"
+  },
+  {
+    "name": "DPA — clausole di sicurezza presenti",
+    "categories": ["dpa_accordo_trattamento"],
+    "fieldPath": "clausoleSicurezza",
+    "operator": "equals",
+    "value": "true",
+    "severity": "error",
+    "description": "Il DPA con un fornitore ICT deve contenere misure di sicurezza (art. 21 c.2 lett. d NIS2)"
+  },
+  {
+    "name": "Formazione — attestato con completamento",
+    "categories": ["piano_formazione"],
+    "fieldPath": "dataCompletamento",
+    "operator": "not_null",
+    "severity": "anomaly",
+    "description": "Un attestato senza data di completamento non prova la formazione svolta"
+  }
+]

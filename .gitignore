@@ -1,0 +1,73 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+dist/
+build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.production
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Watch (batch): input/output runtime — non versionare, tranne lo script utility
+watch/*
+!watch/Recursive_copy.py
+
+# Database
+*.db
+*.sqlite
+
+# Docker volumes
+pgdata/
+ollama_data/
+ldap_data/
+ldap_config/
+
+# Prisma
+backend/prisma/migrations/
+
+# Build artifacts — Docker image exports & air-gapped packages
+# (troppo grandi per git; distribuire via registry o GitHub Releases)
+*.tar
+*.tar.gz
+*.tgz
+
+# On-prem local env (può contenere segreti)
+.env.onprem
+
+# Branding di default generato dal vendor-tool ("Branding cliente") — per-cliente,
+# non versionare. build-onprem.js lo crea con valore null se assente.
+backend/seed/branding.default.js
+
+# Certificati di firma (chiavi private) — mai committare
+certs/
+*.p12
+
+# Chiave privata di firma licenze: resta SOLO sulla macchina vendor (vedi scripts/generate-keys.js)
+keys/private.pem
+*.key
+
+# File di lock temporanei di Office (es. "~$Documento.docx")
+~$*

@@ -1,0 +1,538 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../node_modules/@prisma/client/tenant"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  displayName  String
+  email        String?
+  ldapDn       String?  @unique
+  role         UserRole @default(USER)
+  passwordHash String? // fallback when LDAP is not configured
+  lastLogin    DateTime?
+  canViewAllDocuments Boolean @default(false)
+
+  // Identity Management — Sprint 1.1
+  passwordChangedAt  DateTime?
+  passwordExpiresAt  DateTime?
+  resetToken         String?   @unique
+  resetTokenExpiry   DateTime?
+
+  // Soft Delete — Sprint 2.1
+  deletedAt    DateTime?
+  deletedById  String?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedDocs Document[] @relation("UploadedBy")
+  reviewedDocs Document[] @relation("ReviewedBy")
+  chatMessages ChatMessage[]
+  batchJobs    BatchJob[]
+  feedbacks    DocumentFeedback[]
+  auditLogs    AuditLog[]
+  dipartimentoId String?
+  dipartimento   Dipartimento? @relation(fields: [dipartimentoId], references: [id])
+  progettoId     String?
+  progetto       Progetto?     @relation(fields: [progettoId], references: [id])
+  apiKeys        ApiKey[]
+
+  @@index([deletedAt])
+}
+
+model ApiKey {
+  id          String    @id @default(uuid())
+  keyHash     String    @unique // L'API Key crittografata (SHA-256)
+  name        String    // Nome descrittivo, es. "SAS Viya Integration"
+  userId      String    // Utente fittizio (Service Account) associato
+  user        User      @relation(fields: [userId], references: [id])
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+
+  @@index([keyHash])
+}
+
+model Document {
+  id             String         @id @default(uuid())
+  filename       String
+  originalName   String
+  mimeType       String
+  fileSize       Int
+  filePath       String
+  fileHash       String?
+  blobUrl        String?
+  dipartimentoId String?
+  dipartimento   Dipartimento?  @relation(fields: [dipartimentoId], references: [id])
+  progettoId     String?
+  progetto       Progetto?      @relation(fields: [progettoId], references: [id])
+  fascicoloId    String?
+  fascicolo      Fascicolo?     @relation(fields: [fascicoloId], references: [id])
+  areaId         String?
+  area           Area?          @relation(fields: [areaId], references: [id])
+  batchJobId     String?
+  batchJob       BatchJob?      @relation(fields: [batchJobId], references: [id])
+  retryCount     Int            @default(0)
+  pageCount      Int?
+  isDigital      Boolean        @default(true)
+  status         DocumentStatus @default(UPLOADED)
+  cancelRequestedAt DateTime?    // richiesta di stop pipeline (checkpoint → CANCELLED)
+  processedAt    DateTime?       // fine dell'ultima elaborazione della pipeline (COMPLETED o FAILED)
+
+  // Upload
+  uploadedById   String
+  uploadedBy     User           @relation("UploadedBy", fields: [uploadedById], references: [id])
+
+  // Quality Analysis
+  qualityScore   Float?
+  complexityLevel String?
+  qualityDetails Json?
+
+  // Forensic Analysis (Fase 1 — modulo separato, gate a monte; vedi BACKLOG_FORENSIC.md)
+  forensicStatus String?  // PENDING|CLEAN|INHERITED|SKIPPED_CERTIFIED|WARNING|TAMPERED|UNVERIFIED|OVERRIDDEN
+  forensicReport Json?
+  source         String?  @default("manual") // provenienza: manual|folder-watcher|api:<chiave>|pec…
+
+  // Firma digitale (PAdES, N+2). Artefatto firmato separato → l'originale non viene toccato.
+  signedBlobUrl  String?  // ref storage del PDF firmato
+  signedAt       DateTime?
+  signedById     String?
+
+  // Classification
+  autoCategory   String?
+  autoConfidence Float?
+  manualCategory String?
+  finalCategory  String?
+  reviewedAt     DateTime?
+  reviewedById   String?
+  reviewedBy     User?          @relation("ReviewedBy", fields: [reviewedById], references: [id])
+
+  // Template
+  templateId     String?
+  template       DocumentTemplate? @relation(fields: [templateId], references: [id])
+
+  // Processing
+  routingMethod          RoutingMethod?
+  ocrEngine              String?
+  llmProvider            String?
+  llmModel               String?
+  lastExtractionStrategy String?
+  rawText                String?
+  extractedFields        Json?
+  processingCost         Float?
+  estimatedCost          Float?
+  tokenCount             Int?
+  processingTime         Int?
+
+  // Validation
+  validationStatus  ValidationStatus @default(PENDING)
+  validationResults Json?
+
+  // Review workflow
+  reviewStatus     ReviewStatus @default(UNDER_EVALUATION)
+  reviewCycles     Int          @default(0)
+  feedbacks        DocumentFeedback[]
+
+  // Vector embedding for semantic search
+  embedding Unsupported("public.vector(1536)")?
+
+  // Soft Delete — Sprint 2.1
+  deletedAt    DateTime?
+  deletedById  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chatMessages      ChatMessage[]
+  processingLogs    ProcessingLog[]
+  chunks            DocumentChunk[]
+  complianceResults ComplianceResult[]
+
+  @@index([status])
+  @@index([finalCategory])
+  @@index([uploadedById])
+  @@index([dipartimentoId])
+  @@index([progettoId])
+  @@index([fascicoloId])
+  @@index([areaId])
+  @@index([batchJobId])
+  @@index([validationStatus])
+  @@index([reviewStatus])
+  @@index([processedAt])
+  @@index([autoConfidence])
+  @@index([fileHash])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+model DocumentChunk {
+  id         String   @id @default(uuid())
+  documentId String
+  chunkIndex Int
+  content    String   @db.Text
+  metadata   Json?
+  embedding  Unsupported("public.vector(1536)")?
+
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+}
+
+model DocumentTemplate {
+  id          String  @id @default(uuid())
+  name        String
+  category    String
+  description String?
+
+  extractionSchema Json
+  validationRules  Json
+  promptTemplate   String @db.Text
+  businessRules    String? @db.Text
+
+  isAutoGenerated Boolean @default(true)
+  isActive        Boolean @default(true)
+  version         Int     @default(1)
+  previousJson    Json?   // snapshot della versione precedente — Sprint 3.1
+  extractionStrategy String? @default("AUTO")
+
+  // Soft Delete — Sprint 2.1
+  deletedAt    DateTime?
+  deletedById  String?
+
+  documents Document[]
+  fascicoli Fascicolo[] @relation("FascicoloTemplates")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([deletedAt])
+}
+
+model ChatMessage {
+  id         String   @id @default(uuid())
+  userId     String
+  documentId String?
+  sessionId  String
+  role       String
+  content    String   @db.Text
+  metadata   Json?
+  user       User     @relation(fields: [userId], references: [id])
+  document   Document? @relation(fields: [documentId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([documentId])
+}
+
+model ProcessingLog {
+  id         String   @id @default(uuid())
+  documentId String
+  step       String
+  status     String
+  details    Json?
+  duration   Int?
+  cost       Float?
+  provider   String?
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([documentId])
+}
+
+model CostRecord {
+  id             String   @id @default(uuid())
+  documentId     String?
+  userId         String?
+  // Sprint 1.2 — granularità costi per progetto/dipartimento
+  progettoId     String?
+  dipartimentoId String?
+  operation      String
+  provider       String
+  model          String
+  inputTokens    Int?
+  outputTokens   Int?
+  totalCost      Float
+  createdAt      DateTime @default(now())
+
+  @@index([documentId])
+  @@index([progettoId])
+  @@index([dipartimentoId])
+  @@index([createdAt])
+}
+
+model Dipartimento {
+  id          String     @id @default(uuid())
+  codice      String     @unique
+  nome        String
+  progetti    Progetto[]
+  documents   Document[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  users       User[]
+}
+
+model Progetto {
+  id              String       @id @default(uuid())
+  codice          String
+  nome            String
+  descrizione     String?
+  cup             String?      @unique
+  cig             String?
+  dipartimentoId  String
+  dipartimento    Dipartimento @relation(fields: [dipartimentoId], references: [id])
+  documents       Document[]
+  fascicoli       Fascicolo[]
+  users           User[]
+  stato           String       @default("attivo")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([dipartimentoId, codice])
+  @@index([dipartimentoId])
+  @@index([cup])
+}
+
+model Fascicolo {
+  id          String   @id @default(uuid())
+  codice      String
+  nome        String
+  descrizione String?
+  stato       String   @default("attivo")
+  progettoId  String
+  progetto    Progetto @relation(fields: [progettoId], references: [id])
+  // Tipi di documento attesi nel fascicolo (solo metadato, non vincola la classificazione)
+  templates   DocumentTemplate[] @relation("FascicoloTemplates")
+  documents   Document[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([progettoId, codice])
+  @@index([progettoId])
+}
+
+// Open Space informale (Lotto B redesign ambiti): aree/sotto-progetti liberi, auto-nidificabili
+// via parentId, SEPARATI dal catalogo formale Dipartimento→Progetto→Fascicolo. Nessun codice
+// (auto-gestito). Un documento in Open Space può opzionalmente appartenere a un'Area.
+model Area {
+  id          String     @id @default(uuid())
+  nome        String
+  descrizione String?
+  parentId    String?
+  parent      Area?      @relation("AreaTree", fields: [parentId], references: [id])
+  children    Area[]     @relation("AreaTree")
+  documents   Document[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([parentId])
+}
+
+model BatchJob {
+  id              String      @id @default(uuid())
+  name            String?
+  sourceType      String      @default("local")
+  structure       String      @default("flat")   // "flat" = cartella di documenti | "fascicoli" = sottocartelle = fascicoli
+  watchFolder     String
+  outputFolder    String?
+  status          String      @default("ACTIVE")
+  totalFiles      Int         @default(0)
+  processedFiles  Int         @default(0)
+  failedFiles     Int         @default(0)
+  dipartimentoId  String?
+  progettoId      String?
+  processingOpts  Json?
+  createdById     String
+  createdBy       User        @relation(fields: [createdById], references: [id])
+  documents       Document[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // Soft Delete — Sprint 2.1
+  deletedAt    DateTime?
+  deletedById  String?
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+// ── Sprint 2.2: Audit Framework ───────────────────────────────────────────────
+// IMMUTABILE: nessun UPDATE/DELETE permesso (enforced via trigger PostgreSQL)
+model AuditLog {
+  id           String   @id @default(uuid())
+  timestamp    DateTime @default(now())
+  actorId      String?  // userId autore dell'azione (null = sistema/cron)
+  actorRole    String?
+  actor        User?    @relation(fields: [actorId], references: [id])
+  action       String   // CREATE_DOCUMENT, DELETE_DOCUMENT, CHANGE_ROLE, ecc.
+  resourceType String   // Document | User | DocumentTemplate | BatchJob | Settings
+  resourceId   String
+  oldValue     Json?    // snapshot pre-modifica
+  newValue     Json?    // snapshot post-modifica
+  ipAddress    String?
+  userAgent    String?
+  tenantSlug   String
+
+  // Tamper-evidence (NIS2): catena di hash applicativa. seq = ordine monotono;
+  // hash = SHA-256(canonical(voce) ‖ prevHash). Righe pre-feature: hash/prevHash null.
+  seq          BigInt   @unique @default(autoincrement())
+  prevHash     String?
+  hash         String?
+
+  @@index([actorId])
+  @@index([action])
+  @@index([resourceType])
+  @@index([resourceId])
+  @@index([timestamp])
+  @@index([tenantSlug])
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  AUDITOR
+  REVIEWER
+  USER
+}
+
+enum DocumentStatus {
+  UPLOADED
+  ANALYZING_QUALITY
+  TEMPLATE_GENERATION
+  ROUTING
+  PROCESSING_OCR
+  PROCESSING_LLM
+  CLASSIFIED
+  REVIEWING
+  EXTRACTING
+  VALIDATING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum RoutingMethod {
+  OCR
+  LLM
+  HYBRID
+}
+
+enum ValidationStatus {
+  PENDING
+  PASSED
+  FAILED
+  WARNINGS
+}
+
+enum ReviewStatus {
+  NONE
+  UNDER_EVALUATION
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  BATCH_ANOMALY
+}
+
+model ComplianceControl {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  category    String?  // DEPRECATO (2.1): sostituito da `categories`. Mantenuto per rollback.
+  categories  String[] @default([]) // 2.1: tipologie a cui applicare il controllo (vuoto = tutte)
+  fieldPath   String   // dot-notation path in extractedFields JSON
+  operator    String   // not_null | is_null | equals | not_equals | gt | lt | gte | lte | contains | regex
+  value       String?  // comparison value (stringified)
+  severity    String   @default("warning") // warning | error | anomaly
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  results     ComplianceResult[]
+
+  @@index([category])
+  @@index([enabled])
+}
+
+model ComplianceResult {
+  id          String   @id @default(uuid())
+  documentId  String
+  controlId   String
+  passed      Boolean
+  actualValue String?
+  message     String?
+  createdAt   DateTime @default(now())
+
+  document   Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  control    ComplianceControl @relation(fields: [controlId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, controlId])
+  @@index([documentId])
+  @@index([controlId])
+  @@index([passed])
+}
+
+// GRC-lite (NIS2 N+3) — Registro dei Rischi. Ciclo di vita documentale del rischio:
+// probabilità×impatto (1-4) inerente e residuo, controlli (testo), owner, scadenza revisione.
+model RiskEntry {
+  id             String    @id @default(uuid())
+  code           String?   // riferimento leggibile, es. "R-001"
+  title          String
+  description    String?
+  area           String?   // area/dominio (es. governance, supply-chain, ...)
+  probability    Int       @default(1) // 1-4 (inerente)
+  impact         Int       @default(1) // 1-4 (inerente)
+  resProbability Int?      // 1-4 (residuo, dopo i controlli)
+  resImpact      Int?      // 1-4 (residuo)
+  controls       String?   @db.Text // misure/mitigazioni in testo
+  controlDocumentIds String[] @default([]) // documenti collegati come evidenza dei controlli
+  ownerId        String?   // userId del responsabile (no FK: risolto in route)
+  status         String    @default("OPEN") // OPEN | MITIGATED | ACCEPTED | CLOSED
+  reviewDate     DateTime? // prossima revisione
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([area])
+  @@index([reviewDate])
+}
+
+model DocumentFeedback {
+  id         String   @id @default(uuid())
+  documentId String
+  authorId   String
+  message    String   @db.Text
+  action     String?
+  createdAt  DateTime @default(now())
+
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id])
+
+  @@index([documentId])
+  @@index([authorId])
+}
+
+// Ambiti di lavoro salvati (redesign 4.0): "facce" dell'ambito riutilizzabili nel navigatore.
+// ownerId = creatore (null = di sistema); shared = visibile a tutto il tenant.
+model WorkspaceView {
+  id        String   @id @default(uuid())
+  name      String
+  type      String   @default("custom") // project | tipologia | custom
+  facets    Json     @default("{}") // { dipartimentoId, progettoId, fascicoloId, category, unassigned }
+  ownerId   String? // User.id che l'ha creata
+  shared    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+}

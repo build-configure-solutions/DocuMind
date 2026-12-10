@@ -1,0 +1,544 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# DocuMind AI — stack "2.0" (architettura a microservizi: api/worker/watcher/scheduler,
+# PgBouncer, MinIO, read-replica opzionale). Su questo branch costruisce il codice della
+# linea 4.x: "2.0" nel nome del file indica l'ARCHITETTURA, non la versione del codice.
+#
+# Isolamento dalla linea 2.0/3.x: project name `documind-40` (volumi e rete propri) e
+# nomi container con suffisso `-40` (es. documind-api-40), configurabile con STACK_SUFFIX
+# nel .env. Così i container della 2.0 (`-20`) non vanno in conflitto di nome.
+# NB: le PORTE host di default coincidono con quelle della 2.0 → per tenere su ENTRAMBI gli
+# stack insieme cambia le porte nel .env (es. FRONTEND_PORT_20=3020, BACKEND_PORT_20=3021,
+# PG_PORT_20=5453, PGBOUNCER_PORT_20=6442, MINIO_PORT_20=9020, MINIO_CONSOLE_PORT_20=9021,
+# OLLAMA_PORT_20=11454, LDAP_PORT_20=1399).
+#
+# Avvio (dalla cartella della 4.0):
+#   docker compose -f docker-compose.2.0.yml -p documind-40 --env-file .env up -d --build
+#
+# Init DB (UNA VOLTA, su DB fresco — applica migrazioni + seed):
+#   docker compose -f docker-compose.2.0.yml -p documind-40 --env-file .env --profile init run --rm init
+#
+# Stop:
+#   docker compose -f docker-compose.2.0.yml -p documind-40 down       # tieni i dati
+#   docker compose -f docker-compose.2.0.yml -p documind-40 down -v    # azzera anche i volumi
+#
+# Mappa porte host (default): postgres 5443 · pgbouncer 6432 · backend 3011 · frontend 3010 ·
+#   minio 9010/9011 · ollama 11444 · ldap 1389 (overridabili con le variabili *_PORT_20)
+#
+# NB: i NOMI-SERVIZIO (postgres/redis/api/...) restano invariati → il DNS interno e il
+# proxy nginx del frontend continuano a funzionare; cambiano solo nomi CONTAINER,
+# porte host e project name (che isola volumi e rete).
+# ──────────────────────────────────────────────────────────────────────────────
+name: documind-40
+
+services:
+  # PostgreSQL con estensione pgVector
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: documind-postgres-${STACK_SUFFIX:-40}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-documind}
+      POSTGRES_USER: ${POSTGRES_USER:-documind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-documind_secret}
+      # Fase 5: credenziali del ruolo di replication (init su volume fresco).
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replicator_secret}
+    # Fase 5: WAL pronto per lo streaming replication verso postgres-replica.
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - hot_standby=on
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Init one-shot (solo volume vuoto): crea il ruolo replicator + regola pg_hba.
+      - ./backend/scripts/primary-replication-init.sh:/docker-entrypoint-initdb.d/01-replication.sh:ro
+    ports:
+      - "${PG_PORT_20:-5443}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-documind} -d ${POSTGRES_DB:-documind}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # PgBouncer — connection pooler in SESSION mode (SCALE-1b). Prerequisito dello split
+  # container: senza pooler, N worker × tenant × connessioni saturano Postgres. Config via env
+  # (nessun segreto committato: la password arriva dall'.env). Espone 6432 sull'host (→ 5432 nel
+  # container). I client interni si collegano a `pgbouncer:5432`.
+  # NB: SESSION (non transaction): i client Prisma per-tenant usano `?schema=` → search_path
+  # per-connessione, che il transaction pooling romperebbe (write Prisma in timeout). Session mode
+  # preserva lo stato della connessione → isolamento tenant OK (validato) + cap/riuso connessioni.
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: documind-pgbouncer-${STACK_SUFFIX:-40}
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-documind}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-documind_secret}
+      DB_NAME: ${POSTGRES_DB:-documind}
+      POOL_MODE: session
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: "200"
+      # Session mode: ogni connessione tenuta aperta dai pool dei container (api, worker×N,
+      # watcher, scheduler) occupa una connessione al DB anche da ferma. 25 si saturava con
+      # 2 worker e QUEUE_CONCURRENCY alta (client in attesa). Resta sotto max_connections (100).
+      DEFAULT_POOL_SIZE: "${PGBOUNCER_POOL_SIZE:-60}"
+      MIN_POOL_SIZE: "2"
+      # Parametri di startup che node-pg / Prisma inviano e che il pooler deve accettare
+      # senza errore. NB: i client Prisma per-tenant isolano via query SCHEMA-QUALIFIED
+      # (dallo `?schema=` dell'URL), non via search_path; il pool raw imposta il search_path
+      # in on('connect') (session mode → persiste) + SET LOCAL per-transazione (1b-A).
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options,search_path
+      ADMIN_USERS: ${POSTGRES_USER:-documind}
+    ports:
+      - "${PGBOUNCER_PORT_20:-6432}:5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # ── Fase 5: READ-REPLICA in streaming (offload letture pesanti) ───────────────
+  # Si attiva impostando REPLICA_DATABASE_URL nell'anchor backend-env (→ pgbouncer-replica).
+  # Al primo avvio su volume fresco la replica clona la primary con pg_basebackup; richiede
+  # che la primary abbia il ruolo replicator (init automatico SOLO su pgdata fresco).
+  postgres-replica:
+    image: pgvector/pgvector:pg16
+    container_name: documind-postgres-replica-${STACK_SUFFIX:-40}
+    # Opt-in: parte SOLO con `--profile with-replica` (altrimenti ogni `up` tenterebbe
+    # il basebackup verso il primary). Attivare insieme a REPLICA_DATABASE_URL.
+    profiles: ["with-replica"]
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      PRIMARY_HOST: postgres
+      PRIMARY_PORT: "5432"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replicator_secret}
+    entrypoint: ["/bin/bash", "/usr/local/bin/replica-entrypoint.sh"]
+    volumes:
+      - replica_pgdata:/var/lib/postgresql/data
+      - ./backend/scripts/replica-entrypoint.sh:/usr/local/bin/replica-entrypoint.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-documind} -d ${POSTGRES_DB:-documind}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Pooler verso la replica (session mode, come il primary). I client read-only del backend
+  # si collegano qui quando REPLICA_DATABASE_URL = pgbouncer-replica:5432.
+  pgbouncer-replica:
+    image: edoburu/pgbouncer:latest
+    container_name: documind-pgbouncer-replica-${STACK_SUFFIX:-40}
+    profiles: ["with-replica"]
+    environment:
+      DB_HOST: postgres-replica
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-documind}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-documind_secret}
+      DB_NAME: ${POSTGRES_DB:-documind}
+      POOL_MODE: session
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: "200"
+      DEFAULT_POOL_SIZE: "25"
+      MIN_POOL_SIZE: "2"
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options,search_path
+      ADMIN_USERS: ${POSTGRES_USER:-documind}
+    depends_on:
+      postgres-replica:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Redis per la coda dei job (non esposto all'host — solo rete interna)
+  redis:
+    image: redis:7-alpine
+    container_name: documind-redis-${STACK_SUFFIX:-40}
+    command: "redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD obbligatorio - genera con: openssl rand -base64 32}"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # ── Fase 4: object storage S3-compatibile (MinIO) ─────────────────────────────
+  # Storage documenti condiviso quando STORAGE_BACKEND=s3 → api e worker possono girare
+  # su nodi diversi (il file non vive più solo sul volume locale). Console web su :9011.
+  # Il bucket viene creato automaticamente al primo uso (S3Provider.initialize()).
+  minio:
+    image: minio/minio:latest
+    container_name: documind-minio-${STACK_SUFFIX:-40}
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-documind}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-documind_secret_minio}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "${MINIO_PORT_20:-9010}:9000"
+      - "${MINIO_CONSOLE_PORT_20:-9011}:9001"
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Fase 2 forense — microservizio di verifica firma digitale (pyHanko/FastAPI).
+  # Solo rete interna: il backend lo chiama via SIGNATURE_VERIFIER_URL.
+  signature-verifier:
+    build:
+      context: ./signature-verifier
+    container_name: documind-signature-verifier-${STACK_SUFFIX:-40}
+    environment:
+      # Trust store eIDAS (livello B): se la cartella montata contiene CA qualificate (PEM/DER)
+      # la verifica controlla anche la catena (trusted) e — con TRUST_REVOCATION soft|hard — la revoca
+      # (OCSP/CRL, richiede rete). Cartella vuota → livello A (solo integrità + firmatario).
+      TRUST_STORE_DIR: /trust
+      TRUST_REVOCATION: ${TRUST_REVOCATION:-off}
+      # Validazione QUALIFICATA via QTSP (eIDAS Art. 33) — predisposta, default disattivata.
+      # Per attivarla: QTSP_PROVIDER=<nome> + QTSP_API_URL/QTSP_API_KEY (richiede contratto QTSP).
+      QTSP_PROVIDER: ${QTSP_PROVIDER:-none}
+      QTSP_API_URL: ${QTSP_API_URL:-}
+      QTSP_API_KEY: ${QTSP_API_KEY:-}
+      # Firma PAdES (N+2): certificato dell'ente in PKCS#12 montato sotto /certs (vedi volumes).
+      # Senza SIGNING_CERT_PATH valido il microservizio risponde 503 a /sign (firma disattivata).
+      SIGNING_CERT_PATH: ${SIGNING_CERT_PATH:-}
+      SIGNING_CERT_PASSWORD: ${SIGNING_CERT_PASSWORD:-}
+      SIGNING_TSA_URL: ${SIGNING_TSA_URL:-}
+    volumes:
+      - ${FORENSIC_TRUST_DIR:-./trust-store}:/trust:ro
+      # Cartella con il .p12 di firma (read-only). Default ./certs (vuota → firma disattivata).
+      - ${SIGNING_CERT_DIR:-./certs}:/certs:ro
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # ── SCALE-2: split dei processi in container dedicati ──────────────────────────
+  # Stessa immagine (build ./backend); il comportamento è scelto da PROCESS_ROLE:
+  #   api     → Express + Socket.IO (i client si connettono qui) + redis-adapter
+  #   worker  → BullMQ worker + job retention/quota → emette eventi via redis-emitter
+  #   watcher → folder-watcher (cartelle/blob) → emette via redis-emitter
+  # Solo `api` esegue le migrazioni (CMD di default del Dockerfile); worker/watcher partono
+  # con `node src/index.js` DOPO che api è healthy (schema pronto). Environment/volumes/
+  # healthcheck sono condivisi via anchor YAML (&backend-*).
+
+  # Backend API — HTTP + Socket.IO (unico servizio con porta host)
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: api
+      args:
+        # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
+        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        SKILL_PACK: ${SKILL_PACK:-}
+    container_name: documind-api-${STACK_SUFFIX:-40}
+    environment: &backend-env
+      NODE_ENV: ${NODE_ENV:-production}
+      PROCESS_ROLE: api
+      # Versione mostrata (/api/health, Impostazioni). Vuota → `version` di package.json.
+      # Per includere il tag esatto: APP_VERSION=$(git describe --tags) nel .env o nella shell.
+      APP_VERSION: ${APP_VERSION:-}
+      # Cartella host montata su /app/watch: permette di indicare nei job batch anche il percorso
+      # Windows (D:/Watch/...), tradotto in /app/watch/... (vedi backend/src/utils/watchPath.js).
+      WATCH_HOST_ROOT: ${WATCH_FOLDER_20:-./watch}
+      # SCALE-3b: motore pipeline — 'monolith' (storico, default) | 'flow' (catena di job per-stadio)
+      PIPELINE_MODE: ${PIPELINE_MODE:-monolith}
+      # Parallelismo (il compose passa ai container SOLO le variabili elencate qui: impostarle nel
+      # .env senza questa riga non ha effetto). Documenti elaborati in parallelo PER worker:
+      QUEUE_CONCURRENCY: ${QUEUE_CONCURRENCY:-3}
+      # Solo con PIPELINE_MODE=flow: parallelismo per stadio
+      PIPELINE_OCR_CONCURRENCY: ${PIPELINE_OCR_CONCURRENCY:-2}
+      PIPELINE_LLM_CONCURRENCY: ${PIPELINE_LLM_CONCURRENCY:-2}
+      PIPELINE_EMBED_CONCURRENCY: ${PIPELINE_EMBED_CONCURRENCY:-2}
+      # Lingua dei documenti: di default quella del pack (SKILL_PACK). DOCUMENT_LOCALE la forza
+      # (it-IT | ro-RO | es-ES); OCR_LANGUAGES sceglie le lingue Tesseract (es. ita+ron+spa+eng).
+      DOCUMENT_LOCALE: ${DOCUMENT_LOCALE:-}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-}
+      # Modelli OCR dal disco del worker invece che dal CDN (funziona offline): /usr/share/tessdata
+      TESSERACT_LANG_PATH: ${TESSERACT_LANG_PATH:-}
+      # Cambio USD→EUR di partenza dei costi mostrati (il SuperAdmin lo cambia in Configurazione)
+      USD_EUR_RATE: ${USD_EUR_RATE:-}
+      # Watcher: file presi in carico in parallelo (hash, copia, analisi forense) e riallineamento job
+      BATCH_INGEST_CONCURRENCY: ${BATCH_INGEST_CONCURRENCY:-3}
+      BATCH_RECONCILE_MS: ${BATCH_RECONCILE_MS:-30000}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      PORT: 3001
+      # SCALE-1b: il backend si collega a Postgres ATTRAVERSO PgBouncer (session mode).
+      DATABASE_URL: postgresql://${POSTGRES_USER:-documind}:${POSTGRES_PASSWORD:-documind_secret}@pgbouncer:5432/${POSTGRES_DB:-documind}?schema=public
+      # Migrate-on-boot: applica le migrazioni tenant additive (es. RiskEntry) ad ogni avvio.
+      # Idempotente + advisory lock fra i ruoli. Evita "tabella inesistente" dopo un rebuild.
+      RUN_TENANT_MIGRATIONS: ${RUN_TENANT_MIGRATIONS:-true}
+      # Fase 5: offload letture su read-replica. Vuoto = OFF (tutte le letture sul primary).
+      # Per attivare: REPLICA_DATABASE_URL=postgresql://USER:PWD@pgbouncer-replica:5432/DB?schema=public
+      REPLICA_DATABASE_URL: ${REPLICA_DATABASE_URL-}
+      # LLM Providers
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AZURE_AI_FOUNDRY_ENDPOINT: ${AZURE_AI_FOUNDRY_ENDPOINT:-}
+      AZURE_AI_FOUNDRY_KEY: ${AZURE_AI_FOUNDRY_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_KEY: ${AZURE_OPENAI_KEY:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2025-04-01-preview}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-ada-002}
+      OLLAMA_BASE_URL: http://ollama:11434
+      DEFAULT_LLM_PROVIDER: ${DEFAULT_LLM_PROVIDER:-claude}
+      DEFAULT_LLM_MODEL: ${DEFAULT_LLM_MODEL:-claude-sonnet-4-6}
+      # Azure Blob Storage (opzionale)
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_STORAGE_CONTAINER_NAME: ${AZURE_STORAGE_CONTAINER_NAME:-documind}
+      # Fase 4: backend storage documenti — local (default) | azure | s3 (MinIO)
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_BUCKET: ${S3_BUCKET:-documind}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-documind}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-documind_secret_minio}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      # OCR
+      AZURE_DI_ENDPOINT: ${AZURE_DI_ENDPOINT:-}
+      AZURE_DI_KEY: ${AZURE_DI_KEY:-}
+      AZURE_DI_MODEL: ${AZURE_DI_MODEL:-prebuilt-layout}
+      # Fase 2 forense: microservizio verifica firma digitale (PAdES)
+      SIGNATURE_VERIFIER_URL: ${SIGNATURE_VERIFIER_URL:-http://signature-verifier:8000}
+      SIGNATURE_VERIFIER_TIMEOUT_MS: ${SIGNATURE_VERIFIER_TIMEOUT_MS:-15000}
+      # Auth LDAP (vuoti = autenticazione locale)
+      LDAP_URL: ${LDAP_URL:-}
+      LDAP_BIND_DN: ${LDAP_BIND_DN:-}
+      LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
+      LDAP_SEARCH_BASE: ${LDAP_SEARCH_BASE:-}
+      LDAP_SEARCH_FILTER: "${LDAP_SEARCH_FILTER:-(cn={{username}})}"
+      # OBBLIGATORIO
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET obbligatorio - genera con: openssl rand -base64 64}"
+      JWT_EXPIRY: ${JWT_EXPIRY:-8h}
+    volumes: &backend-volumes
+      - uploads:/app/uploads
+      - ${WATCH_FOLDER_20:-./watch}:/app/watch
+    ports:
+      - "${BACKEND_PORT_20:-3011}:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+    healthcheck: &backend-healthcheck
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Worker BullMQ — SOLO elaborazione documenti. Scalabile orizzontalmente (`--scale worker=N`):
+  # i job schedulati (retention/quota) stanno nel ruolo `scheduler`, non qui → niente duplicazioni.
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: worker
+      args:
+        # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
+        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        SKILL_PACK: ${SKILL_PACK:-}
+    # NB: niente container_name fisso → il worker è orizzontalmente scalabile
+    # (`--scale worker=N` o docker-compose.scale.yml). Nomi: documind-20-worker-1, -2, ...
+    command: ["node", "src/index.js"]   # niente migrate: la fa `api` (o il profilo init)
+    environment:
+      <<: *backend-env
+      PROCESS_ROLE: worker
+    volumes: *backend-volumes
+    depends_on:
+      api:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_started
+    healthcheck: *backend-healthcheck
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Watcher — osserva cartelle batch locali + prefissi Blob, accoda i documenti.
+  watcher:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: api
+      args:
+        # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
+        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        SKILL_PACK: ${SKILL_PACK:-}
+    container_name: documind-watcher-${STACK_SUFFIX:-40}
+    command: ["node", "src/index.js"]
+    environment:
+      <<: *backend-env
+      PROCESS_ROLE: watcher
+    volumes: *backend-volumes
+    depends_on:
+      api:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_started
+    healthcheck: *backend-healthcheck
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Scheduler SINGLETON — job schedulati retention/quota (setInterval). ⚠️ DEVE restare a 1 replica:
+  # i job NON sono distribuiti → tenerne più copie li eseguirebbe N volte. È separato dal worker
+  # proprio per poter scalare i worker BullMQ senza duplicare retention/quota. (I job sono comunque
+  # idempotenti/auto-guardati, quindi un breve overlap durante un recreate è innocuo.)
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: api
+      args:
+        # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
+        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        SKILL_PACK: ${SKILL_PACK:-}
+    container_name: documind-scheduler-${STACK_SUFFIX:-40}
+    command: ["node", "src/index.js"]
+    environment:
+      <<: *backend-env
+      PROCESS_ROLE: scheduler
+    volumes: *backend-volumes
+    depends_on:
+      api:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_started
+    healthcheck: *backend-healthcheck
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Frontend React (servito da Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+        # Redesign 4.0: shell "Spazi di lavoro" (default true; false → pagine 3.x)
+        VITE_WORKSPACE_UI: "${VITE_WORKSPACE_UI:-true}"
+        # DEMO "Deploy data on SAS Viya" (simulazione, nessuna chiamata a Viya)
+        VITE_SAS_VIYA_DEMO: "${VITE_SAS_VIYA_DEMO:-false}"
+        # Versione mostrata in Impostazioni (vuota → `version` di package.json)
+        VITE_APP_VERSION: "${APP_VERSION:-}"
+    container_name: documind-frontend-${STACK_SUFFIX:-40}
+    ports:
+      - "${FRONTEND_PORT_20:-3010}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # Init one-shot: migrazioni + seed (eseguire UNA VOLTA su DB 2.0 fresco)
+  #   docker compose -f docker-compose.2.0.yml --profile init run --rm init
+  init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: sh -c "sh scripts/migrate.sh && npm run db:seed"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-documind}:${POSTGRES_PASSWORD:-documind_secret}@postgres:5432/${POSTGRES_DB:-documind}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET obbligatorio}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - init
+    networks:
+      - documind-network
+
+  # Ollama - LLM locale (opzionale: --profile local-llm)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: documind-ollama-${STACK_SUFFIX:-40}
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_ORIGINS=*
+      # Tiene il modello caricato in RAM (evita il cold-start di minuti a ogni richiesta su CPU).
+      # -1 = per sempre; oppure una durata (es. 24h). Overridabile via .env OLLAMA_KEEP_ALIVE.
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-24h}
+      # Anti-OOM su RAM limitata: carica al massimo 1 modello per volta (evita il crash
+      # "llama-server killed" quando due modelli finirebbero insieme in memoria).
+      - OLLAMA_MAX_LOADED_MODELS=${OLLAMA_MAX_LOADED_MODELS:-1}
+    ports:
+      - "${OLLAMA_PORT_20:-11444}:11434"
+    profiles:
+      - local-llm
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+  # OpenLDAP per dev/test (opzionale: --profile dev)
+  ldap:
+    image: osixia/openldap:1.5.0
+    container_name: documind-ldap-${STACK_SUFFIX:-40}
+    environment:
+      LDAP_ORGANISATION: "DocuMind AI"
+      LDAP_DOMAIN: "example.com"
+      LDAP_ADMIN_PASSWORD: admin
+      LDAP_READONLY_USER: "false"
+    volumes:
+      - ldap_data:/var/lib/ldap
+      - ldap_config:/etc/ldap/slapd.d
+    ports:
+      - "${LDAP_PORT_20:-1389}:389"
+    profiles:
+      - dev
+    restart: unless-stopped
+    networks:
+      - documind-network
+
+# I volumi sono prefissati dal project name (documind-20_*) → dati separati dall'1.0.
+volumes:
+  pgdata:
+    driver: local
+  replica_pgdata:
+    driver: local
+  uploads:
+    driver: local
+  ollama_data:
+    driver: local
+  ldap_data:
+    driver: local
+  ldap_config:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+
+networks:
+  documind-network:
+    driver: bridge

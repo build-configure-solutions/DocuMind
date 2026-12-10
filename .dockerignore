@@ -1,0 +1,28 @@
+# Dipendenze (Verranno reinstallate nel container tramite 'npm install')
+node_modules
+npm-debug.log
+
+# Dati locali e caricamenti di test
+backend/uploads/*
+backend/temp/*
+watch/
+
+# Segreti e configurazioni locali (MAI caricarli nel cloud)
+.env
+.env.local
+
+# File di Git e documentazione
+.git
+.gitignore
+README.md
+DOCUMENTAZIONE_TECNICA.md
+
+# Cartelle di build del frontend (Se le hai già generate in locale)
+frontend/dist
+frontend/node_modules
+
+# File di sistema e log
+.DS_Store
+Thumbs.db
+logs/
+*.log

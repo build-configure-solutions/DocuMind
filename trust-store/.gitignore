@@ -1,0 +1,7 @@
+# I certificati CA scaricati (snapshot della Trusted List) NON vanno versionati:
+# sono un artefatto runtime, rigenerabile con fetch_trustlist.py.
+*.der
+*.pem
+*.crt
+*.cer
+!README.md

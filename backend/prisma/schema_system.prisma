@@ -1,0 +1,67 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../node_modules/@prisma/client/system"
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+}
+
+model Tenant {
+  id            String    @id @default(uuid())
+  slug          String    @unique // e.g. comune-milano
+  nome          String
+  tipo          String?
+  codiceFiscale String?   @unique
+  metadata      Json?
+  
+  // LDAP settings for this Tenant
+  ldapUrl       String?
+  ldapBindDn    String?
+  ldapPassword  String?
+  ldapSearchBase String?
+  ldapFilter    String?
+
+  dbSchema      String    @unique // e.g. tenant_comune_milano
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Sprint 3.2 — Quota Management
+  monthlyTokenQuota    Int?      // null = illimitato
+  monthlyPageQuota     Int?
+  currentMonthTokens   Int       @default(0)
+  currentMonthPages    Int       @default(0)
+  quotaResetAt         DateTime?
+  quotaAlertThreshold  Float     @default(0.8) // 80%
+
+  @@index([slug])
+}
+
+model SuperAdmin {
+  id                 String         @id @default(uuid())
+  username           String         @unique
+  passwordHash       String
+  role               SuperAdminRole @default(SUPER_ADMIN)
+  isActive           Boolean        @default(true)
+  mustChangePassword Boolean        @default(false)
+  lastLogin          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+}
+
+// Sprint 2.2: ruoli sistema
+// SUPER_ADMIN → accesso completo
+// SUPER_AUDITOR → sola lettura audit log cross-tenant, nessuna modifica dati
+enum SuperAdminRole {
+  SUPER_ADMIN
+  SUPER_AUDITOR
+}
+
+model SystemSettings {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}

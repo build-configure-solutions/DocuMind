@@ -1,0 +1,29 @@
+# Normalizzazione line-ending.
+# Gli script shell DEVONO avere LF: con CRLF lo shebang diventa "#!/bin/bash\r" e su
+# Linux fallisce con "cannot execute: required file not found". Vale sia per l'installer
+# host sia per gli script copiati dentro le immagini Docker (es. migrate.sh).
+*.sh    text eol=lf
+*.bash  text eol=lf
+
+# Anche questi sono consumati su Linux/Docker: meglio LF.
+Dockerfile*        text eol=lf
+*.yml              text eol=lf
+*.yaml             text eol=lf
+
+# Asset binari: mai trattare come testo (niente conversione EOL).
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.svg   text
+*.pem   text eol=lf
+*.tar   binary
+*.gz    binary
+*.tgz   binary
+# I PDF sono binari anche quando sembrano ASCII (fixture golden): una
+# conversione LF->CRLF al checkout falserebbe i /Length degli stream.
+*.pdf   binary
+# Documenti Office: archivi ZIP → sempre binari.
+*.docx  binary
+*.xlsx  binary
+*.pptx  binary

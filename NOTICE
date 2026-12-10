@@ -1,0 +1,8 @@
+DocuMind
+Copyright 2026 Build & Configure Solutions Srl
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes third-party open-source components (npm and Python packages, Tesseract
+language data) distributed under their own licenses; see the respective package
+metadata (package.json / package-lock.json, requirements.txt).

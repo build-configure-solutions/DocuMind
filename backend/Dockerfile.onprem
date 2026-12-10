@@ -1,0 +1,66 @@
+# On-Premise 2.0 — immagine BYTECODE multi-stage.
+# Un'unica immagine per i 4 ruoli (PROCESS_ROLE in src/index.js, bytecodato): il `command`
+# del compose sceglie il ruolo. Tesseract vive SOLO nel target `worker` (api/watcher/scheduler
+# non fanno OCR). Default target = ultimo stage (worker) → fallback completo.
+
+# ─── Stage 1: Build & Obfuscate (bytecode V8) ─────────────────────────────────
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+# Pack di skill/categorie (SKILL_PACK=ro-RO|es-ES): rigenera categorie e prompt dal pack scelto.
+# Vuoto = pack PA Italia già presente nei sorgenti.
+ARG SKILL_PACK=
+RUN if [ -n "$SKILL_PACK" ]; then node scripts/generate-skill-pack.js "src/services/skills/packs/${SKILL_PACK}.json"; fi
+RUN npm run build:onprem
+
+# ─── Stage 2: base comune (deps prod + bytecode, NIENTE Tesseract) ────────────
+FROM node:20-alpine AS base
+WORKDIR /app
+
+# Toolchain per i moduli nativi (sharp, ecc.). NON include Tesseract.
+RUN apk add --no-cache python3 make g++
+
+# Dipendenze di produzione + bytenode (esegue i .jsc)
+COPY package*.json ./
+RUN npm install --omit=dev
+RUN npm install bytenode
+
+# Prisma: schemi + generazione di ENTRAMBI i client
+COPY prisma ./prisma
+RUN npx prisma generate --schema=prisma/schema_system.prisma
+RUN npx prisma generate --schema=prisma/schema_tenant.prisma
+
+# Bytecode obfuscato (sostituisce src/ — il sorgente NON finisce nell'immagine)
+COPY --from=builder /app/dist ./dist
+
+# Script di migrazione
+COPY scripts ./scripts
+
+# Chiave pubblica licenza: il bytecode gira da /app/dist e cerca /app/config/public.pem
+RUN mkdir -p /app/config
+COPY src/config/public.pem ./config/public.pem
+
+# Help docs (/app/dist/../help/docs → /app/help/docs)
+COPY src/help ./help
+
+# Directory uploads (storage locale / fallback)
+RUN mkdir -p /app/uploads
+
+EXPOSE 3001
+ENV ON_PREMISE_MODE=true
+
+# Versione "buildata" iniettata dal vendor-tool (git describe del ref) → /api/health
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
+# ─── Target API (anche watcher/scheduler: nessun OCR) ─────────────────────────
+FROM base AS api
+# Solo l'api esegue le migrazioni; worker/watcher/scheduler sovrascrivono il command.
+CMD ["sh", "-c", "sh scripts/migrate.sh && node dist/loader.cjs"]
+
+# ─── Target Worker — include Tesseract per l'OCR ──────────────────────────────
+FROM base AS worker
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-ita tesseract-ocr-data-eng tesseract-ocr-data-ron tesseract-ocr-data-spa
+CMD ["node", "dist/loader.cjs"]
