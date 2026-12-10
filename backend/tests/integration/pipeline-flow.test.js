@@ -174,11 +174,11 @@ async function runViaQueue(mode) {
         extractedFields: finalDoc.extractedFields,
         validationResults: finalDoc.validationResults,
       }),
+      // Ordine canonico (passo della pipeline, stato, contenuto) e non per orario: due log dello
+      // stesso passo scritti nello stesso millisecondo potevano uscire in ordine diverso tra
+      // monolite e flow, facendo fallire il test a caso.
       serviceLogs: normalize(
-        serviceLogs
-          .map((l) => ({ step: l.step, status: l.status, details: l.details, _t: l.createdAt.getTime() }))
-          .sort((a, b) => a._t - b._t || a.step.localeCompare(b.step) || a.status.localeCompare(b.status))
-          .map(({ _t, ...rest }) => rest),
+        serviceLogs.map((l) => ({ step: l.step, status: l.status, details: l.details })).sort(byCanonical),
       ),
       mirrorLogs: normalize(
         mirrorLogs.map((l) => ({ step: l.step, status: l.status, details: l.details })).sort(byCanonical),
