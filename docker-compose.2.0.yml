@@ -180,8 +180,10 @@ services:
   # Storage documenti condiviso quando STORAGE_BACKEND=s3 → api e worker possono girare
   # su nodi diversi (il file non vive più solo sul volume locale). Console web su :9011.
   # Il bucket viene creato automaticamente al primo uso (S3Provider.initialize()).
+  # L'immagine ufficiale minio/minio non è più pubblicata su Docker Hub: default su una build
+  # comunitaria (stesso binario e stessi comandi). Sostituibile con MINIO_IMAGE nel .env.
   minio:
-    image: minio/minio:latest
+    image: ${MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z}
     container_name: documind-minio-${STACK_SUFFIX:-40}
     command: server /data --console-address ":9001"
     environment:
