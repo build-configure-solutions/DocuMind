@@ -80,7 +80,7 @@ Nel file `.env` imposta almeno `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRE
 del provider LLM (es. `ANTHROPIC_API_KEY`). Poi:
 
 ```bash
-# solo la prima volta: migrazioni e utente SuperAdmin
+# solo la prima volta: migrazioni, utente SuperAdmin e libreria dei template starter
 docker compose -f docker-compose.2.0.yml -p documind --env-file .env --profile init run --rm init
 
 # avvio

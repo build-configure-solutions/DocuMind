@@ -1005,7 +1005,8 @@ export default function SuperAdminPage() {
   const [editingTenant, setEditingTenant] = useState(null); // { id, nome }
   const [formData, setFormData] = useState({
     nome: '', slug: '', tipo: 'Azienda Privata', codiceFiscale: '', dbSchema: '',
-    includeStarterTemplates: true, // checkbox default ON (vedi Fase C)
+    // null = non toccata dall'utente: vale il default di starterInfo (ON solo con documenti in italiano)
+    includeStarterTemplates: null,
   });
   // Dialog "Applica template starter al tenant X" (Fase C)
   const [applyLibraryDialog, setApplyLibraryDialog] = useState(null); // { tenant: {...}, mode: 'skip' }
@@ -1022,6 +1023,17 @@ export default function SuperAdminPage() {
     queryFn: () => api.getTenants(),
     retry: false
   });
+
+  // Libreria di template starter: esiste il donor? I template sono per la PA italiana, quindi la
+  // copia è proposta di default solo se i documenti sono in italiano (pack it-IT).
+  const { data: starterInfo } = useQuery({
+    queryKey: ['superadmin', 'starter-info'],
+    queryFn: () => api.getStarterTemplatesInfo(),
+    retry: false,
+  });
+  const starterAvailable = starterInfo ? !!starterInfo.donorAvailable : true;
+  const starterDefault = !!(starterInfo?.recommended && starterInfo?.donorAvailable);
+  const includeStarter = starterAvailable && (formData.includeStarterTemplates ?? starterDefault);
 
   const generateSchemaAndSlug = (name) => {
     const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1040,7 +1052,7 @@ export default function SuperAdminPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['superadmin', 'tenants'] });
       setIsModalOpen(false);
-      setFormData({ nome: '', slug: '', tipo: 'Azienda Privata', codiceFiscale: '', dbSchema: '', includeStarterTemplates: true });
+      setFormData({ nome: '', slug: '', tipo: 'Azienda Privata', codiceFiscale: '', dbSchema: '', includeStarterTemplates: null });
       showToast('Tenant creato e DB allocato con successo', 'success');
     },
     onError: (err) => {
@@ -1519,9 +1531,10 @@ export default function SuperAdminPage() {
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', cursor: 'pointer', margin: 0 }}>
                   <input
                     type="checkbox"
-                    checked={!!formData.includeStarterTemplates}
+                    checked={includeStarter}
+                    disabled={!starterAvailable}
                     onChange={(e) => setFormData({ ...formData, includeStarterTemplates: e.target.checked })}
-                    style={{ marginTop: 3, cursor: 'pointer', width: 16, height: 16 }}
+                    style={{ marginTop: 3, cursor: starterAvailable ? 'pointer' : 'not-allowed', width: 16, height: 16 }}
                   />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
@@ -1531,13 +1544,25 @@ export default function SuperAdminPage() {
                       Copia automaticamente i template predefiniti (es. Fattura, Contratto, DURC, ecc.)
                       dalla libreria di sistema al nuovo tenant. Saltati quelli già esistenti.
                     </div>
+                    {!starterAvailable && (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--accent-orange)', marginTop: 4 }}>
+                        Libreria non disponibile: esegui il seed dei template starter
+                        (<code>npm run db:seed:starter</code>, incluso nell'<code>init</code>).
+                      </div>
+                    )}
+                    {starterAvailable && starterInfo && !starterInfo.recommended && (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--accent-orange)', marginTop: 4 }}>
+                        I template starter sono scritti per la PA italiana: con i documenti in{' '}
+                        <code>{starterInfo.locale}</code> la copia non è proposta di default.
+                      </div>
+                    )}
                   </div>
                 </label>
               </div>
             </div>
             <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border-primary)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button className="btn btn-secondary" onClick={() => setIsModalOpen(false)}>Annulla</button>
-              <button className="btn btn-primary" onClick={() => createTenant.mutate(formData)} disabled={createTenant.isPending || !formData.nome}>
+              <button className="btn btn-primary" onClick={() => createTenant.mutate({ ...formData, includeStarterTemplates: includeStarter })} disabled={createTenant.isPending || !formData.nome}>
                 {createTenant.isPending ? 'Provisioning...' : 'Crea ed Alloca DB'}
               </button>
             </div>

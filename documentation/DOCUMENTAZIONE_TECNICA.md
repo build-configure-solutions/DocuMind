@@ -1454,7 +1454,7 @@ Tenant operativo; accesso via header x-tenant-slug: asl-bari
 cp .env.example .env
 # Nel .env: POSTGRES_PASSWORD, REDIS_PASSWORD, JWT_SECRET e la chiave del provider LLM
 
-# Solo la prima volta: migrazioni + SuperAdmin
+# Solo la prima volta: migrazioni, SuperAdmin e libreria dei template starter
 docker compose -f docker-compose.2.0.yml -p documind --env-file .env --profile init run --rm init
 
 # Avvio

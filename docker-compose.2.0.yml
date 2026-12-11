@@ -465,7 +465,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    command: sh -c "sh scripts/migrate.sh && npm run db:seed"
+    # migrazioni, SuperAdmin e libreria dei template starter (tenant donor "template_library")
+    command: sh -c "sh scripts/migrate.sh && npm run db:seed && npm run db:seed:starter"
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       DATABASE_URL: postgresql://${POSTGRES_USER:-documind}:${POSTGRES_PASSWORD:-documind_secret}@postgres:5432/${POSTGRES_DB:-documind}?schema=public

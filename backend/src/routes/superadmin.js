@@ -8,6 +8,7 @@ import { getDomainConfig, saveDomainConfig } from '../services/systemConfig.js';
 import { getModelCatalog, saveModelCatalog } from '../services/modelCatalog.js';
 import { getGlobalStepDefaults, saveGlobalStepDefaults } from '../services/stepDefaults.js';
 import { getCurrencySettings, setUsdEurRate, convertCosts, currencyInfo } from '../services/currencySettings.js';
+import { getLocaleProfile, starterTemplatesRecommended } from '../config/locale.js';
 import {
   simulateCosts, queryBaselineAggregates, mergeAggregates, emptyAggregates, buildBaseline,
   LLM_PHASES, pricingInCurrency, ocrEnginesInCurrency,
@@ -983,6 +984,33 @@ router.post('/templates/copy', requireFullAdmin, async (req, res, next) => {
 // Copia TUTTI i template del tenant donor "template_library" su uno o più tenant target.
 // Body: { targetSlugs[], mode? }
 //   mode: 'skip' (default) | 'overwrite' | 'add-suffix'
+// GET /api/superadmin/templates/starter-info
+// Stato della libreria di template starter per il modulo "nuovo ente": se il donor esiste,
+// quanti template contiene e se proporre la copia di default (solo con documenti in italiano).
+router.get('/templates/starter-info', async (req, res, next) => {
+  try {
+    const locale = getLocaleProfile().locale;
+    const donor = await systemPrisma.tenant.findUnique({ where: { slug: STARTER_TENANT_SLUG } });
+    let templateCount = 0;
+    if (donor) {
+      try {
+        const { prisma } = await tenantManager.getTenantClient(STARTER_TENANT_SLUG);
+        templateCount = await prisma.documentTemplate.count({ where: { isActive: true, deletedAt: null } });
+      } catch (err) {
+        console.warn(`[SuperAdmin/starter-info] Donor non leggibile: ${err.message}`);
+      }
+    }
+    res.json({
+      locale,
+      donorAvailable: !!donor && templateCount > 0,
+      templateCount,
+      recommended: starterTemplatesRecommended(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/templates/apply-library', requireFullAdmin, async (req, res, next) => {
   try {
     const { targetSlugs, mode = 'skip' } = req.body;
