@@ -5,7 +5,7 @@ pubblicate su ghcr.io hanno lo stesso numero (es. `4.5.1`), più i tag `4.5` e `
 Prima di aggiornare leggi la voce della versione e fai un backup
 ([`INSTALLAZIONE_PRODUZIONE.md`](documentation/INSTALLAZIONE_PRODUZIONE.md) §5–6).
 
-## Non ancora rilasciato
+## 4.5.2 — 2026-12-11
 
 - **Template starter:** `init` crea ora anche la libreria dei template starter (ente di
   sistema `template_library`). Prima, nell'installazione open source la libreria restava vuota
@@ -31,8 +31,12 @@ git pull
 ```
 
 Se nel `.env` c'è `DOCUMIND_REGISTRY=ghcr.io/itacrg-ops`, sostituiscilo con
-`DOCUMIND_REGISTRY=ghcr.io/build-configure-solutions` (o togli la riga), poi `pull` e
-`up -d --no-build`.
+`DOCUMIND_REGISTRY=ghcr.io/build-configure-solutions` (o togli la riga).
+
+Aggiornamento: `git pull`, `DOCUMIND_VERSION=4.5.2` (o `latest`), poi `pull`, di nuovo
+`--profile init run --rm init` (crea la libreria dei template starter, non tocca i dati) e
+`up -d --no-build`. Le immagini nuove servono per la casella *Includi template starter* legata
+al pack; il resto vale già con `git pull`.
 
 ## 4.5.1 — 2026-12-11
 
