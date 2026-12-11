@@ -7,6 +7,11 @@ Prima di aggiornare leggi la voce della versione e fai un backup
 
 ## Non ancora rilasciato
 
+- **Template starter:** `init` crea ora anche la libreria dei template starter (ente di
+  sistema `template_library`). Prima, nell'installazione open source la libreria restava vuota
+  e la casella *Includi template starter* non copiava nulla. Nelle installazioni esistenti:
+  `git pull` e di nuovo `init` (non tocca i dati). La casella è attiva di default solo con il
+  pack italiano, perché i template sono scritti per la PA italiana.
 - **MinIO:** l'immagine ufficiale `minio/minio` non è più pubblicata su Docker Hub e il
   `pull` falliva con `repository does not exist`. Il compose usa ora la build comunitaria
   `pgsty/minio` (stesso programma, stessi comandi), sostituibile con `MINIO_IMAGE` nel `.env`.

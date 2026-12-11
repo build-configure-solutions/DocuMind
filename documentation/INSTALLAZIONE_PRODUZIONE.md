@@ -72,7 +72,7 @@ alias dm='docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p
 
 ```bash
 dm pull                          # scarica le immagini
-dm --profile init run --rm init  # SOLO la prima volta: crea il database e l'utente SuperAdmin
+dm --profile init run --rm init  # SOLO la prima volta: database, utente SuperAdmin e libreria dei template starter
 dm up -d --no-build              # avvia lo stack
 dm ps                            # tutti i servizi "running" / "healthy"
 ```
@@ -82,7 +82,9 @@ Dopo qualche secondo Caddy ottiene il certificato e DocuMind risponde su
 
 1. Apri `https://<DOMAIN>/superadmin/login`, entra con `admin` / `admin123` e **cambia la
    password** (obbligatorio al primo accesso).
-2. In *Enti* crea il primo ente con *Provision Nuovo Tenant* e i suoi utenti.
+2. In *Enti* crea il primo ente con *Provision Nuovo Tenant* e i suoi utenti. La casella
+   *Includi template starter* copia nel nuovo ente i template predefiniti (fattura, DURC,
+   contratto…), scritti per la PA italiana: è attiva di default solo con il pack italiano.
 3. In *Configurazione* imposta provider LLM/OCR, modelli per fase e il cambio USD→EUR dei costi.
 
 Sono esposte sull'host **solo** le porte 80 e 443 (Caddy). Database, Redis, MinIO e API restano
@@ -179,6 +181,7 @@ Alza `PGBOUNCER_POOL_SIZE` se aggiungi molti worker. Dettagli e misure in
 | Sintomo | Causa / rimedio |
 |---|---|
 | Login SuperAdmin `invalid credentials` su un'installazione nuova | Il database è nuovo: l'utente è `admin` con password `admin123` (cambio obbligatorio), non quello di altre installazioni. Se è rifiutato anche così, l'`init` non è andato a buon fine: rilancialo con entrambi i `-f` (`dm --profile init run --rm init`; senza `-f docker-compose.prod.yml` prova a costruire l'immagine e può fallire) e controlla che finisca con `Seed completato.` |
+| La libreria dei template del nuovo ente è vuota, o *Includi template starter* è disattivata con "Libreria non disponibile" | Installazione inizializzata prima che `init` creasse la libreria. Fai `git pull` e rilancia `dm --profile init run --rm init` (non tocca i dati esistenti); per un ente già creato usa *Copia i template predefiniti* nella riga dell'ente. |
 | Login rifiutato dopo un cambio di comando | Il nome di progetto (`-p documind`) decide quali volumi si usano: con un altro nome lo stack parte su un database vuoto. Tienilo sempre uguale (`docker compose ls -a` mostra quelli esistenti). |
 
 Per controllare l'utente SuperAdmin:

@@ -48,7 +48,7 @@ libreria con un set di template curati e pronti all'uso (es. fattura, DURC, cont
 determina) tramite l'opzione **"Includi template starter"** in fase di provisioning. Questi
 template provengono da una libreria centrale (tenant donor `template_library`) mantenuta e
 allineata ad ogni release, e possono essere raffinati manualmente come qualsiasi altro
-template. È inoltre possibile riapplicarli a un tenant esistente dal pannello SuperAdmin.
+template. L'opzione è attiva di default solo quando i documenti sono in italiano. È inoltre possibile riapplicarli a un tenant esistente dal pannello SuperAdmin.
 
 > I template starter sono scritti per la **PA italiana** (P.IVA, CIG/CUP, DURC). In un'installazione con il
 > pack di paese **Romania** o **Spagna** non includerli alla creazione dell'ente: crea i template dalle

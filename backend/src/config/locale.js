@@ -96,6 +96,15 @@ export function getLocaleProfile(env = process.env) {
 }
 
 /**
+ * I template starter (tenant donor `template_library`) sono scritti per la PA italiana
+ * (P.IVA, CIG/CUP, DURC): la copia nel nuovo ente è proposta di default solo se i documenti
+ * sono in italiano.
+ */
+export function starterTemplatesRecommended(env = process.env) {
+  return getLocaleProfile(env).locale === 'it-IT';
+}
+
+/**
  * Lingue Tesseract ("ita+eng"). OCR_LANGUAGES ha la precedenza; accetta "+" o "," come
  * separatore e scarta i codici non validi.
  */

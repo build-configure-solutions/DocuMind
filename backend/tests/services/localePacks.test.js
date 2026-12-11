@@ -8,7 +8,7 @@
 import { readFileSync, readdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getLocaleProfile, getOcrLanguages, SUPPORTED_LOCALES } from '../../src/config/locale.js';
+import { getLocaleProfile, getOcrLanguages, SUPPORTED_LOCALES, starterTemplatesRecommended } from '../../src/config/locale.js';
 import { skillRegistry } from '../../src/services/skills/SkillRegistry.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -120,5 +120,14 @@ describe('Profilo di lingua dei documenti', () => {
       expect(md).toContain('La validazione dei documenti PA segue regole precise:\n- Partita IVA italiana');
       expect(md).toContain('2. **Formato**: controlla date, importi, CF, P.IVA, CIG, CUP, IBAN\n');
     }
+  });
+});
+
+describe('Template starter (PA italiana)', () => {
+  it('sono proposti di default solo con documenti in italiano', () => {
+    expect(starterTemplatesRecommended({})).toBe(true);
+    expect(starterTemplatesRecommended({ DOCUMENT_LOCALE: 'it-IT' })).toBe(true);
+    expect(starterTemplatesRecommended({ DOCUMENT_LOCALE: 'ro-RO' })).toBe(false);
+    expect(starterTemplatesRecommended({ DOCUMENT_LOCALE: 'es' })).toBe(false);
   });
 });

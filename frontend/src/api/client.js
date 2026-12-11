@@ -102,6 +102,8 @@ class ApiClient {
   copyTemplateToTenants(data) { return this._request('POST', '/api/superadmin/templates/copy', data); }
   /** Copia tutti i template del donor "template_library" su uno o più tenant target.
    *  data: { targetSlugs: string[], mode: 'skip' | 'overwrite' | 'add-suffix' } */
+  /** Stato della libreria starter: { locale, donorAvailable, templateCount, recommended }. */
+  getStarterTemplatesInfo() { return this._request('GET', '/api/superadmin/templates/starter-info'); }
   applyTemplateLibrary(data) { return this._request('POST', '/api/superadmin/templates/apply-library', data); }
   deleteSuperAdminTemplate(tenantSlug, templateId) { return this._request('DELETE', `/api/superadmin/templates/${tenantSlug}/${templateId}`); }
   toggleTenant(id) { return this._request('PATCH', `/api/superadmin/tenants/${id}/toggle`); }

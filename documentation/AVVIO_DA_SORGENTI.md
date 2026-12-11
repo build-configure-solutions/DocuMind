@@ -47,7 +47,8 @@ tienilo sempre uguale.
 
 ## 2. Primo avvio
 
-Solo la prima volta, su database vuoto: migrazioni e utente SuperAdmin.
+Solo la prima volta, su database vuoto: migrazioni, utente SuperAdmin e libreria dei template
+starter.
 
 ```bash
 dc --profile init run --rm init
@@ -55,7 +56,11 @@ dc --profile init run --rm init
 
 Viene creato il SuperAdmin **`admin`** con password **`admin123`** (cambio obbligatorio al
 primo accesso). Nessun ente viene creato: si aggiungono dalla console SuperAdmin. Su un
-database esistente l'init non reimposta la password.
+database esistente l'init non reimposta la password e si può rilanciare senza danni.
+
+Viene creata anche la libreria dei template starter (ente di sistema `template_library`, nascosto),
+da cui la casella *Includi template starter* copia i template in un nuovo ente. Da solo:
+`dc --profile init run --rm init node prisma/seed-starter.js`.
 
 ## 3. Avvio, verifica e arresto
 
@@ -124,7 +129,8 @@ dc up -d --build api worker watcher scheduler
 Variabili facoltative: `OCR_LANGUAGES` (più lingue, es. `ita+ron+spa+eng`), `DOCUMENT_LOCALE`
 (profilo di validazione senza cambiare pack), `TESSERACT_LANG_PATH=/usr/share/tessdata`
 (modelli OCR inclusi nell'immagine, per server senza accesso a Internet). I template starter
-sono pensati per la PA italiana. I pack si modificano in
+sono pensati per la PA italiana: con un pack di altri paesi la casella *Includi template starter*
+non è attiva di default. I pack si modificano in
 `backend/scripts/locale-packs/` e si rigenerano con `build-locale-packs.py`.
 
 ## 6. Prestazioni e scaling
