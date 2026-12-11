@@ -54,7 +54,7 @@ Apri `.env` e imposta almeno:
 | `JWT_SECRET` | stringa casuale (`openssl rand -base64 64`) |
 | `DOMAIN` | il nome DNS del server, es. `documind.ente.it` |
 | `ACME_EMAIL` | email per gli avvisi di Let's Encrypt |
-| `DOCUMIND_VERSION` | la versione da installare, es. `4.5.1` (consigliato al posto di `latest`) |
+| `DOCUMIND_VERSION` | la versione da installare, es. `4.5.2` (consigliato al posto di `latest`) |
 | chiave LLM | es. `ANTHROPIC_API_KEY`, oppure `AZURE_OPENAI_*` / `AZURE_AI_FOUNDRY_*` |
 | `STORAGE_ENCRYPTION_ENABLED` / `STORAGE_ENCRYPTION_KEY` | consigliato: cifratura dei documenti a riposo |
 
