@@ -15,7 +15,7 @@
 #   DOMAIN, ACME_EMAIL, DOCUMIND_VERSION, DOCUMIND_PACK_SUFFIX (vuoto | -ro | -es), DOCUMIND_REGISTRY
 # Richiede Docker Compose 2.24 o successivo (sintassi `!reset`).
 
-x-backend-image: &backend-image ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-api${DOCUMIND_PACK_SUFFIX:-}:${DOCUMIND_VERSION:-latest}
+x-backend-image: &backend-image ${DOCUMIND_REGISTRY:-ghcr.io/build-configure-solutions}/documind-api${DOCUMIND_PACK_SUFFIX:-}:${DOCUMIND_VERSION:-latest}
 
 services:
   postgres:
@@ -33,7 +33,7 @@ services:
       TRUST_PROXY: "2"
 
   worker:
-    image: ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-worker${DOCUMIND_PACK_SUFFIX:-}:${DOCUMIND_VERSION:-latest}
+    image: ${DOCUMIND_REGISTRY:-ghcr.io/build-configure-solutions}/documind-worker${DOCUMIND_PACK_SUFFIX:-}:${DOCUMIND_VERSION:-latest}
     environment:
       FRONTEND_URL: https://${DOMAIN}
       TRUST_PROXY: "2"
@@ -54,10 +54,10 @@ services:
     image: *backend-image
 
   signature-verifier:
-    image: ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-signature-verifier:${DOCUMIND_VERSION:-latest}
+    image: ${DOCUMIND_REGISTRY:-ghcr.io/build-configure-solutions}/documind-signature-verifier:${DOCUMIND_VERSION:-latest}
 
   frontend:
-    image: ${DOCUMIND_REGISTRY:-ghcr.io/itacrg-ops}/documind-frontend:${DOCUMIND_VERSION:-latest}
+    image: ${DOCUMIND_REGISTRY:-ghcr.io/build-configure-solutions}/documind-frontend:${DOCUMIND_VERSION:-latest}
     ports: !reset []
 
   # Reverse proxy HTTPS (certificati Let's Encrypt automatici per DOMAIN)

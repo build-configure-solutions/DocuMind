@@ -35,7 +35,7 @@ docker compose version
 Sul server servono solo i file di configurazione, non il codice:
 
 ```bash
-git clone --depth 1 https://github.com/itacrg-ops/DocuMind.git documind
+git clone --depth 1 https://github.com/build-configure-solutions/DocuMind.git documind
 cd documind
 ```
 
@@ -159,7 +159,7 @@ Alza `PGBOUNCER_POOL_SIZE` se aggiungi molti worker. Dettagli e misure in
 |---|---|
 | `Skipped No image to be pulled` per api, worker, frontend e poi una build che parte | Manca `-f docker-compose.prod.yml` nel comando: senza, il compose costruisce dai sorgenti invece di usare le immagini. Usa l'alias `dm` (§3). |
 | `pull access denied for minio/minio, repository does not exist` | File di configurazione di prima del 2026-12-11: l'immagine ufficiale di MinIO non esiste più. Fai `git pull` (ora si usa `pgsty/minio`, sostituibile con `MINIO_IMAGE`). |
-| `pull access denied` su ghcr.io | `DOCUMIND_VERSION` indica una versione non pubblicata. |
+| `pull access denied` su ghcr.io | `DOCUMIND_VERSION` indica una versione non pubblicata, oppure nel `.env` c'è ancora il vecchio indirizzo `DOCUMIND_REGISTRY=ghcr.io/itacrg-ops`: usa `ghcr.io/build-configure-solutions` o togli la riga. |
 | `timeout awaiting response headers` o download interrotto | Problema di rete temporaneo: rilancia `dm pull`, riparte da dove si era fermato. Se si ripete, in Docker (*Settings → Docker Engine*) imposta `"max-concurrent-downloads": 1`. |
 | `SELF_SIGNED_CERT_IN_CHAIN`, `unable to select packages` o altri errori di certificato | Un antivirus con scansione HTTPS o un proxy aziendale intercetta le connessioni. Succede soprattutto costruendo le immagini: con le immagini pronte non serve compilare. Se capita al `pull`, sospendi la scansione HTTPS per il tempo del download. |
 

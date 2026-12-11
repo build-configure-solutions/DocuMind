@@ -19,7 +19,7 @@ PgBouncer, Redis, MinIO e `signature-verifier`. Read-replica, Ollama e LDAP sono
   Ollama in locale (§4).
 
 ```bash
-git clone https://github.com/itacrg-ops/DocuMind.git
+git clone https://github.com/build-configure-solutions/DocuMind.git
 cd DocuMind
 cp .env.example .env
 ```

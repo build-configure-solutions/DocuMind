@@ -71,7 +71,7 @@ Requisiti: Docker con Docker Compose v2, circa 8 GB di RAM, una chiave API di un
 (oppure Ollama in locale).
 
 ```bash
-git clone https://github.com/itacrg-ops/DocuMind.git
+git clone https://github.com/build-configure-solutions/DocuMind.git
 cd DocuMind
 cp .env.example .env
 ```
