@@ -41,7 +41,7 @@ Ad esempio, caricando una cartella con 100 file misti:
 
 ## Sorgente: Filesystem Locale
 
-Specifica il percorso della **cartella monitorata** nel container Docker (default: `/app/watch`). La cartella viene montata tramite volume nel `docker-compose.yml`.
+Specifica il percorso della **cartella monitorata** nel container Docker (default: `/app/watch`). La cartella dell'host da montare si indica nel file `.env` (`WATCH_FOLDER_20` con lo stack `docker-compose.2.0.yml`).
 
 Struttura delle sottocartelle create automaticamente:
 ```

@@ -161,28 +161,15 @@ La piattaforma riconosce e gestisce 19 tipologie di documenti PA:
 
 ### 2.3 Deployment e infrastruttura
 
-`docker-compose.yml` orchestra 6 servizi:
+Lo stack si avvia con `docker-compose.2.0.yml`, che separa il backend in quattro ruoli
+(`api`, `worker`, `watcher`, `scheduler`) e aggiunge PgBouncer, MinIO e il servizio
+`signature-verifier`; read-replica, Ollama e LDAP sono opzionali (profili). Schema, ruoli e
+variabili sono descritti nell'**Appendice B** (§13).
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     documind-network                        │
-│                                                             │
-│  ┌──────────┐   ┌──────────┐   ┌──────────┐   ┌─────────┐  │
-│  │ postgres │   │  redis   │   │ backend  │   │frontend │  │
-│  │  :5432   │   │  :6379   │   │  :3001   │   │  :3000  │  │
-│  │ pgvector │   │          │   │ Node.js  │   │  Nginx  │  │
-│  └──────────┘   └──────────┘   └──────────┘   └─────────┘  │
-│                                                             │
-│  ┌──────────┐   ┌──────────┐                               │
-│  │  ollama  │   │   ldap   │   (servizi opzionali)         │
-│  │ :11434   │   │  :389    │                               │
-│  └──────────┘   └──────────┘                               │
-└─────────────────────────────────────────────────────────────┘
-```
-
-- **Health checks** su tutti i servizi; il backend attende postgres prima di avviarsi.
-- **Volumi persistenti**: `pgdata`, `redis_data`, `uploads`, `ollama_data`, config LDAP.
-- **Variabili d'ambiente** iniettate dal file `.env` alla radice del progetto.
+- **Health checks** su tutti i servizi; i ruoli backend attendono database e Redis.
+- **Volumi persistenti**: `pgdata`, `redis_data`, `uploads`, `minio_data`, `ollama_data`, config LDAP.
+- **Variabili d'ambiente** lette dal file `.env` alla radice e passate ai container solo se
+  elencate nel compose (blocco `x-backend-env`).
 
 ---
 
@@ -1458,42 +1445,37 @@ Tenant operativo; accesso via header x-tenant-slug: asl-bari
 
 ### Prerequisiti
 
-- Docker Engine 24+ e Docker Compose v2
-- (Sviluppo locale) Node.js 20 LTS, npm 10
+- Docker Engine 24+ e Docker Compose v2 (2.24+ per il compose di produzione)
+- (Sviluppo senza Docker) Node.js 20 LTS, npm 10, PostgreSQL 16 con pgvector, Redis 7
 
-### Avvio rapido con Docker
+### Avvio con Docker (build dai sorgenti)
 
 ```bash
-# 1. Clona il repository
-git clone <repo-url> documind-ai
-cd documind-ai
-
-# 2. Configura l'ambiente
 cp .env.example .env
-# Edita .env: inserisci JWT_SECRET, ANTHROPIC_API_KEY o OPENAI_API_KEY
+# Nel .env: POSTGRES_PASSWORD, REDIS_PASSWORD, JWT_SECRET e la chiave del provider LLM
 
-# 3. Avvia tutto
-docker compose up -d
+# Solo la prima volta: migrazioni + SuperAdmin
+docker compose -f docker-compose.2.0.yml -p documind --env-file .env --profile init run --rm init
 
-# 4. Esegui seed iniziale (primo avvio)
-docker compose exec backend node prisma/seed.js
-
-# 5. Accedi
-# Frontend: http://localhost:3000
-# Backend API: http://localhost:3001
-# Admin default: cgaro / admin123
+# Avvio
+docker compose -f docker-compose.2.0.yml -p documind --env-file .env up -d --build
 ```
+
+- Frontend: http://localhost:3010 · API: http://localhost:3011
+- SuperAdmin iniziale: `admin` / `admin123` (cambio password obbligatorio al primo accesso)
+
+Guida completa (opzioni, batch, prestazioni, firma, pack di paese, problemi comuni):
+`documentation/AVVIO_DA_SORGENTI.md`.
 
 ### Avvio in sviluppo (senza Docker)
 
 ```bash
-# Prerequisiti locali: PostgreSQL 16+pgVector, Redis
-
 # Backend
 cd backend
 npm install
-npx prisma migrate dev --schema prisma/schema_system.prisma
-npx prisma migrate dev --schema prisma/schema_tenant.prisma
+npx prisma generate --schema prisma/schema_system.prisma
+npx prisma generate --schema prisma/schema_tenant.prisma
+sh scripts/migrate.sh   # migrazioni (DATABASE_URL nel .env)
 node prisma/seed.js
 npm run dev     # nodemon, porta 3001
 
@@ -1501,18 +1483,6 @@ npm run dev     # nodemon, porta 3001
 cd frontend
 npm install
 npm run dev     # Vite HMR, porta 3000
-```
-
-### Comandi Makefile
-
-```
-make up          → docker compose up -d
-make down        → docker compose down
-make logs        → logs di tutti i servizi
-make seed        → esegue seed DB
-make migrate     → applica migrazioni prisma
-make test        → esegue test backend
-make clean       → rimuove volumi e immagini
 ```
 
 ### Health checks
@@ -1523,11 +1493,10 @@ make clean       → rimuove volumi e immagini
 ### Note produzione
 
 - Impostare `NODE_ENV=production`
-- Usare un PostgreSQL gestito (es. Azure Database for PostgreSQL Flexible Server)
-- Montare un volume persistente su `/uploads` (o configurare Azure Blob)
-- Configurare un reverse proxy (Nginx/Traefik) con TLS davanti ai container
+- Mettere un reverse proxy con TLS davanti al frontend (il compose di produzione usa Caddy)
+- Montare un volume persistente per i documenti (o usare S3/MinIO o Azure Blob)
 - Ruotare `JWT_SECRET` → invalida tutte le sessioni correnti
-- Configurare backup automatico del volume `pgdata`
+- Pianificare il backup del database e dei documenti
 
 ---
 
@@ -1707,15 +1676,10 @@ La profondità della coda è esposta su Prometheus (`/api/metrics`, gauge
 
 ### 13.8 Deployment 2.0
 
-- **Sviluppo:** `docker-compose.2.0.yml` (project `documind-20`, porte host dedicate). Vedi
-  `documentation/AVVIO_STACK_2.0.md` per start/stop, replica e scaling.
-  Sulla linea 4.x lo stesso compose usa project `documind-40` e container `*-40`: vedi
-  `documentation/AVVIO_STACK_4.0.md`.
-- **On-premise (installer v2):** `docker-compose.onprem.2.0.yml` con i 4 ruoli + PgBouncer,
-  infra dietro profili (`with-db`, `with-redis`, `with-minio`, `with-replica`). Il pacchetto
-  air-gapped si genera dallo **stesso vendor-tool** buildando dal ref `v2.0.0-onprem`; lo
-  script `scripts/install-onprem.sh` guida l'installazione. Immagine **bytecode** (V8)
-  invariata come protezione IP.
+- **Sviluppo e prova:** `docker-compose.2.0.yml` con build dai sorgenti: vedi
+  `documentation/AVVIO_DA_SORGENTI.md` per avvio, arresto, replica e scaling.
+- **Produzione con immagini pubblicate:** `docker-compose.2.0.yml` + `docker-compose.prod.yml`
+  (immagini da ghcr.io, solo porte 80/443 esposte, HTTPS con Caddy).
 
 ---
 

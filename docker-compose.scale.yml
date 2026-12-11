@@ -9,7 +9,7 @@
 #   WORKER_REPLICAS=5 docker compose -f docker-compose.2.0.yml -f docker-compose.scale.yml up -d
 #
 # Il worker nel compose base NON ha container_name fisso → Compose genera i nomi
-# documind-20-worker-1, -2, ... e può tenerne N attivi.
+# <project name>-worker-1, -2, ... e può tenerne N attivi.
 
 services:
   worker:

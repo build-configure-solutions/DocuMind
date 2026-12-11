@@ -1,32 +1,28 @@
 # ──────────────────────────────────────────────────────────────────────────────
-# DocuMind AI — stack "2.0" (architettura a microservizi: api/worker/watcher/scheduler,
-# PgBouncer, MinIO, read-replica opzionale). Su questo branch costruisce il codice della
-# linea 4.x: "2.0" nel nome del file indica l'ARCHITETTURA, non la versione del codice.
+# DocuMind — stack a microservizi: api / worker / watcher / scheduler, PgBouncer, Redis,
+# MinIO, signature-verifier, read-replica opzionale. "2.0" nel nome del file indica
+# l'ARCHITETTURA (introdotta con la 2.0), non la versione del codice.
 #
-# Isolamento dalla linea 2.0/3.x: project name `documind-40` (volumi e rete propri) e
-# nomi container con suffisso `-40` (es. documind-api-40), configurabile con STACK_SUFFIX
-# nel .env. Così i container della 2.0 (`-20`) non vanno in conflitto di nome.
-# NB: le PORTE host di default coincidono con quelle della 2.0 → per tenere su ENTRAMBI gli
-# stack insieme cambia le porte nel .env (es. FRONTEND_PORT_20=3020, BACKEND_PORT_20=3021,
-# PG_PORT_20=5453, PGBOUNCER_PORT_20=6442, MINIO_PORT_20=9020, MINIO_CONSOLE_PORT_20=9021,
-# OLLAMA_PORT_20=11454, LDAP_PORT_20=1399).
+# Init DB (UNA VOLTA, su DB fresco — applica migrazioni + seed, crea il SuperAdmin admin):
+#   docker compose -f docker-compose.2.0.yml -p documind --env-file .env --profile init run --rm init
 #
-# Avvio (dalla cartella della 4.0):
-#   docker compose -f docker-compose.2.0.yml -p documind-40 --env-file .env up -d --build
-#
-# Init DB (UNA VOLTA, su DB fresco — applica migrazioni + seed):
-#   docker compose -f docker-compose.2.0.yml -p documind-40 --env-file .env --profile init run --rm init
+# Avvio (build dai sorgenti):
+#   docker compose -f docker-compose.2.0.yml -p documind --env-file .env up -d --build
+# Con le immagini pubblicate e HTTPS: aggiungi -f docker-compose.prod.yml e usa pull + up -d --no-build.
 #
 # Stop:
-#   docker compose -f docker-compose.2.0.yml -p documind-40 down       # tieni i dati
-#   docker compose -f docker-compose.2.0.yml -p documind-40 down -v    # azzera anche i volumi
+#   docker compose -f docker-compose.2.0.yml -p documind down       # tieni i dati
+#   docker compose -f docker-compose.2.0.yml -p documind down -v    # azzera anche i volumi
+#
+# Il project name (-p) decide volumi e rete: usa sempre lo stesso. I nomi dei container
+# hanno il suffisso STACK_SUFFIX (default 40, es. documind-api-40). Per tenere accesi due stack
+# sulla stessa macchina dai al secondo un altro -p, un altro STACK_SUFFIX e altre porte host.
 #
 # Mappa porte host (default): postgres 5443 · pgbouncer 6432 · backend 3011 · frontend 3010 ·
 #   minio 9010/9011 · ollama 11444 · ldap 1389 (overridabili con le variabili *_PORT_20)
 #
 # NB: i NOMI-SERVIZIO (postgres/redis/api/...) restano invariati → il DNS interno e il
-# proxy nginx del frontend continuano a funzionare; cambiano solo nomi CONTAINER,
-# porte host e project name (che isola volumi e rete).
+# proxy nginx del frontend funzionano con qualsiasi project name e suffisso.
 # ──────────────────────────────────────────────────────────────────────────────
 name: documind-40
 
@@ -245,7 +241,7 @@ services:
       target: api
       args:
         # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
-        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        # documentation/AVVIO_DA_SORGENTI.md §5: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
         SKILL_PACK: ${SKILL_PACK:-}
     container_name: documind-api-${STACK_SUFFIX:-40}
     environment: &backend-env
@@ -360,7 +356,7 @@ services:
       target: worker
       args:
         # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
-        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        # documentation/AVVIO_DA_SORGENTI.md §5: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
         SKILL_PACK: ${SKILL_PACK:-}
     # NB: niente container_name fisso → il worker è orizzontalmente scalabile
     # (`--scale worker=N` o docker-compose.scale.yml). Nomi: documind-20-worker-1, -2, ...
@@ -389,7 +385,7 @@ services:
       target: api
       args:
         # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
-        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        # documentation/AVVIO_DA_SORGENTI.md §5: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
         SKILL_PACK: ${SKILL_PACK:-}
     container_name: documind-watcher-${STACK_SUFFIX:-40}
     command: ["node", "src/index.js"]
@@ -420,7 +416,7 @@ services:
       target: api
       args:
         # Pack di skill/categorie da includere (vuoto = PA Italia; ro-RO | es-ES). Vedi
-        # documentation/AVVIO_STACK_4.0.md §12: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
+        # documentation/AVVIO_DA_SORGENTI.md §5: va ricostruito TUTTO il backend (api, worker, watcher, scheduler).
         SKILL_PACK: ${SKILL_PACK:-}
     container_name: documind-scheduler-${STACK_SUFFIX:-40}
     command: ["node", "src/index.js"]

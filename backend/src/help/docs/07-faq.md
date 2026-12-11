@@ -42,7 +42,7 @@ Vai in **Revisione**, seleziona il documento e correggi manualmente la **Categor
 Se lo storage è configurato su Azure Blob, il sistema usa le credenziali SDK per scaricare il file. Verifica che la connessione Azure sia attiva in **Impostazioni → Storage Documenti → Testa Connessione**. Se lo storage è locale, verifica che il volume Docker `/app/uploads` sia montato correttamente.
 
 **L'anteprima mostra un errore 404**
-Il file potrebbe essere stato spostato o il percorso salvato nel database non corrisponde. In ambiente Docker, assicurati che il volume `uploads` sia persistente nel `docker-compose.yml`.
+Il file potrebbe essere stato spostato o il percorso salvato nel database non corrisponde. In ambiente Docker, assicurati che il volume `uploads` sia persistente (è definito nel file compose) e che lo stack venga avviato sempre con lo stesso project name (`-p`).
 
 ## Batch
 

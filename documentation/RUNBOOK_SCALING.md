@@ -3,9 +3,10 @@
 Guida operativa per scalare l'elaborazione documenti e attivare l'offload delle letture.
 Presuppone lo stack `docker-compose.2.0.yml` (ruoli api/worker/watcher/scheduler).
 
-> **Linea 4.x** (la 4.x è la linea corrente della reingegnerizzazione 2.0): stessi comandi con
-> `-p documind-40` e container `documind-…-40`, dalla cartella della 4.0. Avvio/arresto dello
-> stack 4.0: [`AVVIO_STACK_4.0.md`](AVVIO_STACK_4.0.md).
+> I comandi sono scritti nella forma breve `docker compose -f docker-compose.2.0.yml …`.
+> Aggiungi sempre le stesse opzioni con cui hai avviato lo stack: project name (`-p <nome>`),
+> `--env-file .env` ed eventualmente `-f docker-compose.prod.yml`. Avvio e arresto:
+> [`AVVIO_DA_SORGENTI.md`](AVVIO_DA_SORGENTI.md).
 
 ---
 
@@ -38,7 +39,7 @@ WORKER_REPLICAS=6 docker compose -f docker-compose.2.0.yml -f docker-compose.sca
 docker compose -f docker-compose.2.0.yml up -d --scale worker=6
 ```
 
-I worker si chiamano `documind-20-worker-1`, `-2`, … (il worker non ha `container_name`
+I worker si chiamano `<project name>-worker-1`, `-2`, … (il worker non ha `container_name`
 fisso, proprio per consentire le repliche). `api`, `watcher`, `scheduler`, `postgres`
 restano singleton.
 
@@ -63,7 +64,7 @@ conviene alzare il parallelismo del singolo worker prima di aggiungerne altri. N
 
 Se le connessioni sono tutte occupate (`pg_stat_activity`), il batch non accelera anche con più
 worker. Dettagli, comandi di verifica e impostazioni dell'app che pesano sui tempi (validazione
-AI "auto", modello per fase): [`AVVIO_STACK_4.0.md`](AVVIO_STACK_4.0.md) §7.
+AI "auto", modello per fase): [`AVVIO_DA_SORGENTI.md`](AVVIO_DA_SORGENTI.md) §6.
 
 ---
 
@@ -87,10 +88,10 @@ creato a mano (una tantum), poi si avvia la replica.
 
 ```bash
 # 1) ruolo di replication + regola pg_hba sul primary
-docker exec -e PGPASSWORD=documind_secret documind-postgres-20 \
+docker compose -f docker-compose.2.0.yml exec postgres \
   psql -U documind -d documind -c \
   "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'replicator_secret';"
-docker exec documind-postgres-20 sh -c \
+docker compose -f docker-compose.2.0.yml exec postgres sh -c \
   'echo "host replication replicator all scram-sha-256" >> "$PGDATA/pg_hba.conf"'
 
 # 2) applica i parametri WAL (wal_level=replica ecc.): il compose li ha già nel `command`,
@@ -105,12 +106,12 @@ REPLICA_DATABASE_URL='postgresql://documind:documind_secret@pgbouncer-replica:54
 ### Verifica
 ```bash
 # streaming attivo dalla parte del primary
-docker exec documind-postgres-20 psql -U documind -d documind -c \
+docker compose -f docker-compose.2.0.yml exec postgres psql -U documind -d documind -c \
   "SELECT application_name, state, sync_state FROM pg_stat_replication;"
 # atteso: walreceiver | streaming | async
 
 # la replica è read-only
-docker exec documind-postgres-replica-20 psql -U documind -d documind -tAc \
+docker compose -f docker-compose.2.0.yml exec postgres-replica psql -U documind -d documind -tAc \
   "SELECT pg_is_in_recovery();"   # atteso: t
 ```
 
@@ -127,5 +128,5 @@ torna sul primary. I servizi `postgres-replica`/`pgbouncer-replica` sono spegnib
 ## 3. Limiti e roadmap
 
 Compose **non autoscala**: lo scaling del worker è manuale (o via override). L'autoscaling
-event-driven sulla profondità coda Redis (**KEDA su Kubernetes**) è pianificato per la
-**2.1** — vedi `BACKLOG_SCALABILITY.md`.
+event-driven sulla profondità della coda Redis (per esempio **KEDA su Kubernetes**) non è
+ancora disponibile.

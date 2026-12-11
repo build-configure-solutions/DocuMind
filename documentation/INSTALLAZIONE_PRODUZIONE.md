@@ -4,8 +4,9 @@ Questa guida installa DocuMind su un server con le **immagini pronte** pubblicat
 GitHub Container Registry (ghcr.io) e **HTTPS automatico** (Caddy + Let's Encrypt). Non serve
 compilare nulla sul server.
 
-Per lo sviluppo o una prova in locale basta il percorso del [README](../README.md#avvio-rapido)
-(build dai sorgenti su `localhost`).
+Per lo sviluppo o le personalizzazioni (build dai sorgenti) vedi
+[`AVVIO_DA_SORGENTI.md`](AVVIO_DA_SORGENTI.md). Le stesse immagini si possono provare anche su un
+PC: vedi §4, "Prova in locale".
 
 ---
 
@@ -53,13 +54,13 @@ Apri `.env` e imposta almeno:
 | `JWT_SECRET` | stringa casuale (`openssl rand -base64 64`) |
 | `DOMAIN` | il nome DNS del server, es. `documind.ente.it` |
 | `ACME_EMAIL` | email per gli avvisi di Let's Encrypt |
-| `DOCUMIND_VERSION` | la versione da installare, es. `4.5.0` (consigliato al posto di `latest`) |
+| `DOCUMIND_VERSION` | la versione da installare, es. `4.5.1` (consigliato al posto di `latest`) |
 | chiave LLM | es. `ANTHROPIC_API_KEY`, oppure `AZURE_OPENAI_*` / `AZURE_AI_FOUNDRY_*` |
 | `STORAGE_ENCRYPTION_ENABLED` / `STORAGE_ENCRYPTION_KEY` | consigliato: cifratura dei documenti a riposo |
 
 Facoltative: `DOCUMIND_PACK_SUFFIX=-ro` o `-es` per i documenti della PA romena o spagnola,
 `OCR_LANGUAGES`, `USD_EUR_RATE`, le variabili di prestazioni (vedi
-[`AVVIO_STACK_4.0.md`](AVVIO_STACK_4.0.md) §7 e §12).
+[`AVVIO_DA_SORGENTI.md`](AVVIO_DA_SORGENTI.md) §5 e §6).
 
 Per brevità, nei comandi seguenti:
 
@@ -87,6 +88,13 @@ Dopo qualche secondo Caddy ottiene il certificato e DocuMind risponde su
 Sono esposte sull'host **solo** le porte 80 e 443 (Caddy). Database, Redis, MinIO e API restano
 sulla rete interna di Docker.
 
+### Prova in locale
+
+Le stesse immagini si possono provare su un PC con Docker Desktop: nel `.env` metti
+`DOMAIN=localhost` e un indirizzo qualsiasi in `ACME_EMAIL`, poi esegui gli stessi comandi e
+apri <https://localhost>. Il browser segnala un certificato non attendibile: con `localhost`
+Caddy usa un certificato locale, ed è normale. Le porte 80 e 443 devono essere libere.
+
 ## 5. Aggiornare a una nuova versione
 
 ```bash
@@ -96,7 +104,7 @@ dm pull && dm up -d --no-build
 ```
 
 Le migrazioni del database partono da sole all'avvio dell'API. Leggi prima le note della
-versione in [`RELEASES.md`](RELEASES.md) e fai un backup (§6).
+versione in [`CHANGELOG.md`](../CHANGELOG.md) e fai un backup (§6).
 
 ## 6. Backup e ripristino
 
@@ -107,7 +115,7 @@ Backup:
 
 ```bash
 mkdir -p backup
-docker exec documind-postgres-40 pg_dump -U documind -d documind -Fc > backup/documind-$(date +%F).dump
+dm exec -T postgres pg_dump -U documind -d documind -Fc > backup/documind-$(date +%F).dump
 docker run --rm -v documind_uploads:/data -v "$PWD/backup":/backup alpine \
   tar czf /backup/uploads-$(date +%F).tar.gz -C /data .
 ```
@@ -120,7 +128,7 @@ Ripristino (su stack fermo, tranne il database):
 
 ```bash
 dm stop api worker watcher scheduler frontend
-docker exec -i documind-postgres-40 pg_restore -U documind -d documind --clean --if-exists < backup/documind-AAAA-MM-GG.dump
+dm exec -T postgres pg_restore -U documind -d documind --clean --if-exists < backup/documind-AAAA-MM-GG.dump
 docker run --rm -v documind_uploads:/data -v "$PWD/backup":/backup alpine \
   sh -c "cd /data && tar xzf /backup/uploads-AAAA-MM-GG.tar.gz"
 dm up -d --no-build
@@ -133,7 +141,7 @@ dm up -d --no-build --scale worker=3
 ```
 
 Alza `PGBOUNCER_POOL_SIZE` se aggiungi molti worker. Dettagli e misure in
-[`AVVIO_STACK_4.0.md`](AVVIO_STACK_4.0.md) §7 e [`RUNBOOK_SCALING.md`](RUNBOOK_SCALING.md).
+[`AVVIO_DA_SORGENTI.md`](AVVIO_DA_SORGENTI.md) §6 e [`RUNBOOK_SCALING.md`](RUNBOOK_SCALING.md).
 
 ## 8. Sicurezza
 
@@ -143,15 +151,43 @@ Alza `PGBOUNCER_POOL_SIZE` se aggiungi molti worker. Dettagli e misure in
 - Attiva la cifratura dei documenti a riposo e i backup cifrati fuori sede.
 - Le segnalazioni di vulnerabilità seguono [`SECURITY.md`](../SECURITY.md).
 
-## 9. Problemi frequenti
+## 9. Problemi comuni
+
+**Download delle immagini**
 
 | Sintomo | Causa / rimedio |
 |---|---|
-| Il browser segnala un certificato non valido o Caddy ripete errori ACME | Il DNS di `DOMAIN` non punta al server o le porte 80/443 non sono raggiungibili da Internet: `dm logs caddy` |
-| `502 Bad Gateway` | L'API non è ancora pronta o è in errore: `dm ps`, `dm logs api` |
-| `pull access denied` su ghcr.io | `DOCUMIND_VERSION` indica una versione non pubblicata, oppure il pacchetto non è pubblico |
-| `invalid … !reset` all'avvio | Docker Compose è più vecchio della 2.24: aggiornalo |
-| Login rifiutato dopo un cambio di progetto | Il nome di progetto (`-p documind`) decide quali volumi si usano: tienilo sempre uguale |
+| `Skipped No image to be pulled` per api, worker, frontend e poi una build che parte | Manca `-f docker-compose.prod.yml` nel comando: senza, il compose costruisce dai sorgenti invece di usare le immagini. Usa l'alias `dm` (§3). |
+| `pull access denied for minio/minio, repository does not exist` | File di configurazione di prima del 2026-12-11: l'immagine ufficiale di MinIO non esiste più. Fai `git pull` (ora si usa `pgsty/minio`, sostituibile con `MINIO_IMAGE`). |
+| `pull access denied` su ghcr.io | `DOCUMIND_VERSION` indica una versione non pubblicata. |
+| `timeout awaiting response headers` o download interrotto | Problema di rete temporaneo: rilancia `dm pull`, riparte da dove si era fermato. Se si ripete, in Docker (*Settings → Docker Engine*) imposta `"max-concurrent-downloads": 1`. |
+| `SELF_SIGNED_CERT_IN_CHAIN`, `unable to select packages` o altri errori di certificato | Un antivirus con scansione HTTPS o un proxy aziendale intercetta le connessioni. Succede soprattutto costruendo le immagini: con le immagini pronte non serve compilare. Se capita al `pull`, sospendi la scansione HTTPS per il tempo del download. |
+
+**Avvio**
+
+| Sintomo | Causa / rimedio |
+|---|---|
+| `required variable DOMAIN is missing a value` | Mancano `DOMAIN` o `ACME_EMAIL` nel `.env` (§3). |
+| `invalid … !reset` | Docker Compose è più vecchio della 2.24: aggiornalo. |
+| `Conflict. The container name "/documind-postgres-40" is already in use` | Sulla macchina c'è già un'altra installazione con gli stessi nomi di container. **Non cancellare quel container**: nel `.env` imposta un altro suffisso (es. `STACK_SUFFIX=prova`), poi `dm down -v` e ripeti `init` e `up`. |
+| `port is already allocated` sulla 80 o sulla 443 | Un altro servizio usa la porta: fermalo o usa un altro server. |
+| Il browser segnala un certificato non valido o Caddy ripete errori ACME | Il DNS di `DOMAIN` non punta al server o le porte 80/443 non sono raggiungibili da Internet: `dm logs caddy`. Con `DOMAIN=localhost` l'avviso è normale. |
+| `502 Bad Gateway` | L'API non è ancora pronta o è in errore: `dm ps`, `dm logs api`. |
+
+**Accesso**
+
+| Sintomo | Causa / rimedio |
+|---|---|
+| Login SuperAdmin `invalid credentials` su un'installazione nuova | Il database è nuovo: l'utente è `admin` con password `admin123` (cambio obbligatorio), non quello di altre installazioni. Se è rifiutato anche così, l'`init` non è andato a buon fine: rilancialo e controlla che finisca con `Seed completato.` |
+| Login rifiutato dopo un cambio di comando | Il nome di progetto (`-p documind`) decide quali volumi si usano: con un altro nome lo stack parte su un database vuoto. Tienilo sempre uguale (`docker compose ls -a` mostra quelli esistenti). |
+
+Per controllare l'utente SuperAdmin:
+
+```bash
+dm exec -T postgres psql -U documind -d documind -c 'SELECT username, "isActive", "mustChangePassword" FROM "SuperAdmin";'
+```
+
+Nessuna riga o tabella inesistente significa che il database non è inizializzato (§4).
 
 ## 10. Supporto
 
