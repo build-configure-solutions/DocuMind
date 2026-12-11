@@ -133,9 +133,9 @@ paese e problemi comuni sono in
 
 ## Stato del progetto
 
-DocuMind è in uso in contesti reali della Pubblica Amministrazione italiana. Le interfacce e la
-documentazione sono in italiano. I pack per Romania e Spagna sono nuovi e vanno validati su
-documenti reali di quei paesi.
+DocuMind è stato principalmente ideato per un utilizzo in contesti reali della Pubblica
+Amministrazione italiana. Le interfacce e la documentazione sono in italiano. I pack per
+Romania e Spagna sono nuovi e vanno validati su documenti reali di quei paesi.
 
 ## Servizi professionali
 
