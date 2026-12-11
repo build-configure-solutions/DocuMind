@@ -1,7 +1,7 @@
 # Manuale — Avvio / Arresto dello stack DocuMind 4.0
 
 Guida operativa per accendere e spegnere lo stack **4.x** (branch `4.0`, ultima release
-`v4.5.0-onprem`) con l'architettura a microservizi, inclusa la **read-replica**.
+`v4.5.1-onprem`) con l'architettura a microservizi, inclusa la **read-replica**.
 Tutti i comandi sono per **PowerShell** su Windows.
 
 > **"2.0" nel nome del file non è la versione.** `docker-compose.2.0.yml` descrive
