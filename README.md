@@ -92,6 +92,11 @@ docker compose -f docker-compose.2.0.yml -p documind --env-file .env up -d --bui
   `admin123` (cambio obbligatorio al primo accesso). Da qui si crea il primo ente.
 - Stato dell'API: <http://localhost:3011/api/health>
 
+Per provarlo su un PC **senza compilare** (utile anche dietro un antivirus o un proxy che
+ispeziona l'HTTPS, dove la build può fallire) usa le immagini pronte della sezione seguente con
+`DOMAIN=localhost`: vedi
+[*Prova in locale*](documentation/INSTALLAZIONE_PRODUZIONE.md#prova-in-locale).
+
 ### Installazione in produzione
 
 Per un server raggiungibile da Internet ci sono **immagini pronte** su GitHub Container
