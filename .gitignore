@@ -71,3 +71,7 @@ keys/private.pem
 
 # File di lock temporanei di Office (es. "~$Documento.docx")
 ~$*
+
+# Python
+__pycache__/
+*.pyc
