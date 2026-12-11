@@ -4,7 +4,7 @@ Sorgente dei pack ro-RO ed es-ES (Romania, Spagna).
 
 Genera backend/src/services/skills/packs/<locale>.json nello stesso formato di
 src/services/skills/pack/pack.json (PA Italia), da cui la build ricava categorie e prompt
-con SKILL_PACK=<locale> (vedi Dockerfile e documentation/AVVIO_STACK_4.0.md).
+con SKILL_PACK=<locale> (vedi Dockerfile e documentation/AVVIO_DA_SORGENTI.md).
 
 Le istruzioni ai modelli sono in italiano (come l'interfaccia e il pack PA Italia); i valori
 estratti restano nella lingua del documento. Gli id delle aree sono gli stessi del pack

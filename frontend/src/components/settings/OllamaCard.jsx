@@ -63,9 +63,9 @@ export default function OllamaModels() {
 
       {!reachable ? (
         <div style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
-          Container non avviato: per scaricare/gestire i modelli avvialo una tantum —
+          Container non avviato: per scaricare/gestire i modelli avvialo una tantum (con il project name del tuo stack) —
           <code style={{ display: 'block', padding: '6px 8px', background: 'var(--bg-input)', borderRadius: 4, marginTop: 4, fontSize: '0.75rem', wordBreak: 'break-all' }}>
-            docker compose -f docker-compose.2.0.yml -p documind-20 --profile local-llm up -d ollama
+            docker compose -f docker-compose.2.0.yml -p &lt;progetto&gt; --env-file .env --profile local-llm up -d ollama
           </code>
         </div>
       ) : (

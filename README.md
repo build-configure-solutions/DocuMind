@@ -108,21 +108,22 @@ docker compose -f docker-compose.2.0.yml -f docker-compose.prod.yml -p documind 
 Tutti i passaggi (requisiti, backup, aggiornamenti, sicurezza) sono in
 [`documentation/INSTALLAZIONE_PRODUZIONE.md`](documentation/INSTALLAZIONE_PRODUZIONE.md).
 
-### Documentazione di avvio
+### Avvio dai sorgenti
 
-La guida completa (variabili, batch, prestazioni e scaling, read-replica, firma digitale,
-pack di paese, risoluzione dei problemi) è in
-[`documentation/AVVIO_STACK_4.0.md`](documentation/AVVIO_STACK_4.0.md).
+Opzioni, cartelle dei batch, prestazioni e scaling, read-replica, firma digitale, pack di
+paese e problemi comuni sono in
+[`documentation/AVVIO_DA_SORGENTI.md`](documentation/AVVIO_DA_SORGENTI.md).
 
 ## Documentazione
 
 | Documento | Contenuto |
 |---|---|
-| [`documentation/INSTALLAZIONE_PRODUZIONE.md`](documentation/INSTALLAZIONE_PRODUZIONE.md) | Installazione in produzione con immagini pronte e HTTPS, backup, aggiornamenti |
-| [`documentation/AVVIO_STACK_4.0.md`](documentation/AVVIO_STACK_4.0.md) | Installazione, avvio, configurazione, troubleshooting |
+| [`documentation/INSTALLAZIONE_PRODUZIONE.md`](documentation/INSTALLAZIONE_PRODUZIONE.md) | Installazione con le immagini pronte e HTTPS: aggiornamenti, backup, problemi comuni |
+| [`documentation/AVVIO_DA_SORGENTI.md`](documentation/AVVIO_DA_SORGENTI.md) | Build dai sorgenti, opzioni, prestazioni, firma digitale, pack di paese |
+| [`documentation/RUNBOOK_SCALING.md`](documentation/RUNBOOK_SCALING.md) | Più worker e read-replica |
 | [`documentation/DOCUMENTAZIONE_TECNICA.md`](documentation/DOCUMENTAZIONE_TECNICA.md) | Architettura, modello dati, API, pipeline, variabili d'ambiente |
-| [`documentation/RUNBOOK_SCALING.md`](documentation/RUNBOOK_SCALING.md) | Scaling dei worker e read-replica |
-| [`documentation/RELEASES.md`](documentation/RELEASES.md) | Note di rilascio |
+| [`documentation/enterprise_api_manual.md`](documentation/enterprise_api_manual.md) | API Enterprise per integrare DocuMind con altri sistemi |
+| [`CHANGELOG.md`](CHANGELOG.md) | Novità e note di rilascio |
 | [`backend/src/help/docs/`](backend/src/help/docs/) | Guida utente (la stessa mostrata nell'app) |
 
 ## Stato del progetto
