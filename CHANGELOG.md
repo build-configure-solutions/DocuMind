@@ -13,8 +13,21 @@ Prima di aggiornare leggi la voce della versione e fai un backup
 - **Documentazione semplificata:** nuova guida [`AVVIO_DA_SORGENTI.md`](documentation/AVVIO_DA_SORGENTI.md)
   e sezione "Problemi comuni" nella guida di installazione; tolti i file della vecchia linea
   1.x (`docker-compose.yml`, `docker-compose.override.yml`, `Makefile`) e le guide interne.
+- **Nuovo indirizzo:** il progetto è passato da `itacrg-ops` a **`build-configure-solutions`**:
+  repository <https://github.com/build-configure-solutions/DocuMind>, immagini
+  `ghcr.io/build-configure-solutions/documind-*`. Le immagini con il vecchio indirizzo non
+  ricevono più aggiornamenti.
 
-Basta `git pull`: le immagini non cambiano.
+Per un'installazione esistente:
+
+```bash
+git remote set-url origin https://github.com/build-configure-solutions/DocuMind.git
+git pull
+```
+
+Se nel `.env` c'è `DOCUMIND_REGISTRY=ghcr.io/itacrg-ops`, sostituiscilo con
+`DOCUMIND_REGISTRY=ghcr.io/build-configure-solutions` (o togli la riga), poi `pull` e
+`up -d --no-build`.
 
 ## 4.5.1 — 2026-12-11
 
